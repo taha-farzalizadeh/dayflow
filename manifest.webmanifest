@@ -1,0 +1,18 @@
+{
+  "name": "Dayflow",
+  "short_name": "Dayflow",
+  "description": "Private, offline-first personal planner. All data stays on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
