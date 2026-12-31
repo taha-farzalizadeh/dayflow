@@ -55,14 +55,14 @@ describe('PWA assets', () => {
   it('manifest is valid JSON carrying install-critical fields', () => {
     const manifest = JSON.parse(manifestRaw) as Record<string, unknown>;
     expect(manifest['name']).toBeTruthy();
-    expect(manifest['start_url']).toBe('/');
+    expect(manifest['start_url']).toBe('./');
     expect(manifest['display']).toBe('standalone');
   });
 
   it('service worker ships version-keyed cache invalidation + shell precache', () => {
     expect(swSource).toContain("const CACHE_VERSION = 'dayflow-v20'");
     expect(swSource).toContain("caches.delete(k)"); // old caches purged on activate
-    expect(swSource).toContain("'/index.html'");     // app shell precached
+    expect(swSource).toContain("'./index.html'");     // app shell precached
     expect(swSource).toContain("skipWaiting");
   });
 });

@@ -144,7 +144,7 @@ export function Gate({ children }: { children: ReactNode }) {
             e.currentTarget.reset();
           }}
         >
-          <img width="40" src="/icon.svg" alt="" />
+          <img width="40" src={import.meta.env.BASE_URL + 'icon.svg'} alt="" />
           <h1>{t('app.name')}</h1>
           <label>
             {recover ? l('Recovery code', 'کد بازیابی') : l('PIN', 'رمز ورود')}

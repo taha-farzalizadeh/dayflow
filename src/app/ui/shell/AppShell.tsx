@@ -61,7 +61,7 @@ export function AppShell({
   return (
     <div className="app-shell">
       <header className="topbar">
-        <span className="brand"><img src="/icon.svg" width="32" height="32" alt=""/>{t('app.name')}</span>
+        <span className="brand"><img src={import.meta.env.BASE_URL + 'icon.svg'} width="32" height="32" alt=""/>{t('app.name')}</span>
 
         <Button
           type="button"

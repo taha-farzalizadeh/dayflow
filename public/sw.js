@@ -17,12 +17,12 @@
 
 const CACHE_VERSION = 'dayflow-v20';
 const PRECACHE = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icon.svg',
-  '/fonts/inter.woff2',
-  '/fonts/vazirmatn.woff2',
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon.svg',
+  './fonts/inter.woff2',
+  './fonts/vazirmatn.woff2',
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,8 +32,8 @@ self.addEventListener('install', (event) => {
       .then(async () => {
         // Include Vite's hashed entry and stylesheet on the first offline launch.
         const cache = await caches.open(CACHE_VERSION);
-        const html = await (await cache.match('/index.html')).text();
-        await cache.addAll([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]));
+        const html = await (await cache.match('./index.html')).text();
+        await cache.addAll([...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(match => match[1]));
         return self.skipWaiting();
       }),
   );
@@ -53,13 +53,13 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return; // API-ish traffic passes straight through
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // never touch cross-origin
+  if (!url.href.startsWith(self.registration.scope)) return; // never touch cross-origin
 
   if (request.mode === 'navigate') {
     // Serve the installed shell even if the LAN server is unreachable.
     event.respondWith(
       caches.open(CACHE_VERSION)
-        .then(cache => cache.match('/index.html', { ignoreVary: true }))
+        .then(cache => cache.match('./index.html', { ignoreVary: true }))
         .then(cached => cached ?? fetch(request)),
     );
     return;
@@ -67,7 +67,7 @@ self.addEventListener('fetch', (event) => {
 
   // Cache-first + revalidate for static assets.
   event.respondWith(
-    caches.match(request, { ignoreVary: url.pathname.startsWith('/assets/') || url.pathname.startsWith('/fonts/') }).then((cached) => {
+    caches.match(request, { ignoreVary: url.href.startsWith(self.registration.scope + 'assets/') || url.href.startsWith(self.registration.scope + 'fonts/') }).then((cached) => {
       const network = fetch(request)
         .then((response) => {
           if (response.ok) {

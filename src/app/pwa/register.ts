@@ -9,7 +9,7 @@ interface MinimalServiceWorkerContainer {
   register(scriptURL: string, options?: { scope?: string }): Promise<unknown>;
 }
 
-export async function registerServiceWorker(scriptUrl = '/sw.js'): Promise<SwRegistrationStatus> {
+export async function registerServiceWorker(scriptUrl = import.meta.env.BASE_URL + 'sw.js'): Promise<SwRegistrationStatus> {
   try {
     const nav = globalThis.navigator as Navigator | undefined;
     if (!nav || !('serviceWorker' in nav)) return 'unsupported';
@@ -18,7 +18,7 @@ export async function registerServiceWorker(scriptUrl = '/sw.js'): Promise<SwReg
       if (!secure) return 'unsupported'; // SWs require a secure context
     }
     const container = (nav as unknown as { serviceWorker: MinimalServiceWorkerContainer }).serviceWorker;
-    await container.register(scriptUrl, { scope: '/' });
+    await container.register(scriptUrl, { scope: import.meta.env.BASE_URL });
     return 'registered';
   } catch {
     return 'failed';
