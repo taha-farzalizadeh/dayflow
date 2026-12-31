@@ -1,0 +1,258 @@
+.ink {
+  --gold: #f2c98d;
+  display: grid;
+  gap: 20px;
+  font-size: 0.9rem;
+}
+.ink header,
+.ink article,
+.ink .tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ink header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+.ink button:not(.btn),
+.ink summary {
+  background: none;
+  color: var(--muted-foreground);
+  border: none;
+  padding: 8px;
+  border-radius: 10px;
+  min-height: 40px;
+  font: inherit;
+  cursor: pointer;
+}
+.ink button:hover,
+.ink button[aria-pressed='true'],
+.ink details[open] > summary,
+.ink .current {
+  color: var(--gold);
+  background: #f3c67d0d;
+}
+.ink .btn-primary {
+  background: var(--gold);
+}
+.ink input,
+.ink textarea,
+.ink select {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.ink input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.ink header select {
+  flex: 1;
+  min-width: 90px;
+}
+.ink article {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 4px;
+}
+.ink article button {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+.ink article strong {
+  color: var(--foreground);
+  display: block;
+  font-size: 1.06rem;
+}
+.ink article p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-block: 4px;
+}
+.ink article small {
+  color: var(--gold);
+}
+.ink .tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ink .tiles article {
+  background: var(--card);
+  border-radius: 14px;
+  align-items: start;
+  flex-direction: column;
+}
+.ink .tiles button {
+  width: 100%;
+}
+.paper {
+  background: #111112;
+  padding: 16px;
+  animation: lift 0.22s var(--ease);
+  overflow: auto;
+}
+.paper.idle {
+  display: none;
+}
+.paper:not(.idle) {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  height: 100dvh;
+  padding-block: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+}
+.paper > * {
+  max-width: 720px;
+  margin-inline: auto;
+}
+.paper header {
+  margin-top: 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.paper header small {
+  color: var(--gold);
+  margin-inline-end: auto;
+}
+.paper .tools {
+  flex-wrap: wrap;
+  border-block: 1px solid var(--border);
+  margin-block: 8px;
+}
+.paper .tools button {
+  min-width: 30px;
+  padding: 5px;
+  font-weight: 600;
+}
+.paper .tools button:disabled {
+  opacity: 0.3;
+}
+body .ink .paper :is(input.heading, textarea) {
+  display: block;
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1.95;
+}
+body .ink .paper input.heading {
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+body .ink .paper textarea {
+  resize: none;
+  height: 65dvh;
+}
+.paper .reading {
+  font-size: 1.1rem;
+  line-height: 1.95;
+}
+.reading p,
+.reading h2 {
+  margin-block: 16px;
+}
+.reading pre,
+.reading code {
+  background: #000000;
+  padding: 8px;
+  white-space: pre-wrap;
+}
+.reading a {
+  color: var(--gold);
+}
+.reading li:has(input:checked) {
+  text-decoration: line-through;
+  opacity: 0.55;
+  animation: lift 0.2s;
+}
+.organize {
+  background: var(--muted);
+  padding: 12px;
+  border-radius: 12px;
+}
+.organize label {
+  display: block;
+  padding: 6px;
+}
+.ink .focus .tools {
+  display: none;
+}
+body:has(.paper.focus) {
+  overflow: hidden;
+}
+@media (max-width: 1023px) {
+  .ink.writing .library {
+    display: none;
+  }
+  body:has(.ink.writing) {
+    overflow: hidden;
+  }
+}
+@media (min-width: 1024px) {
+  .ink {
+    grid-template-columns: minmax(320px, 35%) 1fr;
+  }
+  .library,
+  .ink .paper:not(.focus) {
+    position: static;
+    height: calc(100dvh - 120px);
+    overflow: auto;
+    border-radius: 16px;
+  }
+  .paper.idle {
+    display: grid;
+    place-content: center;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .paper.idle span {
+    font-size: 3rem;
+    color: var(--gold);
+  }
+}
+.reading li:has(> input) {
+  list-style: none;
+}
+.reading input[type='checkbox'] {
+  margin-inline-end: 8px;
+}
+.library form {
+  display: grid;
+  grid-template-columns: 1fr 56px;
+  gap: 8px;
+}
+.library form :is([name='name'], button) {
+  grid-column: 1/-1;
+}
+@media (max-width: 380px) {
+  .bottom-nav .nav-item span {
+    font-size: 9px;
+  }
+}
+
+.ink .paper :is(.heading, textarea, h1, .reading) {
+  text-align: start;
+}
+.paper .reading p {
+  unicode-bidi: plaintext;
+}
+
+.ink .library > .filter-chip {
+  margin-block-end: 4px;
+}
+.ink .library > details > button,
+.ink .organize > button {
+  margin-block: 3px;
+  margin-inline-end: 6px;
+}
+.ink .library > details > form {
+  padding-block: 4px;
+}

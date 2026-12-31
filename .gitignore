@@ -1,0 +1,43 @@
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Local configuration and editor state
+.DS_Store
+.kiro/
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+.npmrc
+
+# Local HTTPS setup, credentials and signing material
+.iphone-local/
+*.cer
+*.crt
+*.csr
+*.pem
+*.key
+*.der
+*.p12
+*.pfx
+*.mobileprovision
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+credentials.json
+secrets.json
+
+# Personal data and backups
+*.sqlite*
+*.db
+*.db-*
+*.bak
+*.dayflow
+backups/

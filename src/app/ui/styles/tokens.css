@@ -1,0 +1,131 @@
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Vazirmatn;
+  src: url("/fonts/vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  --space-5: 20px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --control: 44px;
+  --icon: 20px;
+  --raised: #1c1c1e;
+  /* ── Typography scale (doc 09: 12/14/16/20/24/32) ── */
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-base: 1rem; /* 16 */
+  --text-lg: 1.25rem; /* 20 */
+  --text-xl: 1.5rem; /* 24 */
+  --text-2xl: 2rem; /* 32 */
+  --font-body: "Inter", "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --leading: 1.5;
+
+  /* ── Spacing scale ── */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* ── Radius & shadows (bento: 16–24px cards, subtle depth) ── */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.125rem;
+  /* ── Motion (confirm, don't decorate) ── */
+  --motion-fast: 150ms;
+  --motion-med: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --background: #000000;
+  --foreground: #f7f7f8;
+  --card: #101011;
+  --card-foreground: #f7f7f8;
+  --muted: #202022;
+  --muted-foreground: #a5a5ad;
+  --border: #262628;
+  --ring: #c1b5ff;
+
+  --primary: #c1b5ff;
+  --on-primary: #191633;
+  --primary-soft: #262238;
+
+  --destructive: #ff818a;
+  --on-destructive: #000000;
+
+  --money-in: #64dcb8;
+  --money-out: #ff878e;
+  --money-transfer: #60a5fa;
+  --budget-ok: #64dcb8;
+  --budget-warn: #fbbf24;
+  --budget-over: #ff878e;
+  --dose-taken: #64dcb8;
+  --dose-missed: #ff878e;
+  --dose-skipped: #fbbf24;
+  --dose-pending: #a5a5ad;
+
+  --shadow-card:
+    inset 0 1px #ffffff06, 0 4px 12px #04050926, 0 1px 2px #05060a30;
+  --shadow-pop: 0 8px 30px rgb(0 0 0 / 0.55);
+
+  color-scheme: dark;
+}
+
+/* ── Base ── */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Persian script needs taller leading (doc 09). */
+html[lang="fa"] {
+  --leading: 1.75;
+  --font-body: Vazirmatn, Inter, sans-serif;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

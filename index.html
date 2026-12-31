@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!--
+      Strict CSP (doc 07). No external origins, no eval, no inline scripts,
+      no objects, no base-tag hijacking. NOTE: frame-ancestors / report-uri
+      cannot be delivered via <meta> — production hosting MUST also send
+      this policy as an HTTP header with `frame-ancestors 'none'`.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <link rel="icon" href="/icon.svg" />
+    <meta name="theme-color" content="#000000" />
+    <title>Dayflow</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

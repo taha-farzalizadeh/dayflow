@@ -1,0 +1,313 @@
+.bottom-nav .nav-item {
+  min-inline-size: 0;
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+}
+.tx,
+.tx-modal {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+.tx * {
+  min-width: 0;
+}
+.tx h2,
+.tx h3 {
+  font-size: var(--text-lg);
+}
+.tx button:not(.btn),
+.tx input:not([type='checkbox']),
+.tx select,
+.tx textarea,
+.tx summary {
+  box-sizing: border-box;
+  font: inherit;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  border-radius: 12px;
+  padding: 10px 12px;
+  max-width: 100%;
+}
+.tx button:not(.btn),
+.tx summary {
+  cursor: pointer;
+  min-width: 44px;
+  font-weight: 600;
+}
+.tx button:not(.btn):hover,
+.tx button:not(.btn)[aria-pressed='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.tx button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.tx :is(input, select, textarea):not([type='checkbox']) {
+  width: 100%;
+  font-size: 1rem;
+}
+.tx .fin-row > select {
+  width: auto;
+  flex: 1 1 130px;
+}
+.tx label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.tx label :is(input, select, textarea) {
+  margin-block-start: 5px;
+  font-weight: 400;
+}
+.tx input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  margin-inline-end: 8px;
+}
+.tx label:has(input[type='checkbox']) {
+  padding-block: 10px;
+  cursor: pointer;
+}
+.tx .tx-amount:not([type='checkbox']) {
+  font-size: clamp(1.55rem, 6vw, 2.15rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: var(--muted);
+  border-color: transparent;
+}
+.tx-form,
+.tx-tools,
+.tx-form details[open] {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tx-form {
+  margin-top: 12px;
+}
+.tx-chips,
+.tx-types,
+.tx-calc,
+.tx-totals {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tx-types button {
+  flex: 1 1 20%;
+}
+.tx-calc {
+  display: grid;
+  grid-template-columns: 72px 1fr 48px;
+}
+.tx-pair,
+.tx-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tx-fields {
+  margin-block-start: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+.tx-preview {
+  padding: 14px;
+  background: var(--primary-soft);
+  border-radius: 12px;
+}
+.tx [role='alert'] {
+  color: var(--money-out);
+  font-weight: 600;
+}
+.tx [role='status']:not(.fin-toast) {
+  padding: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-radius: 10px;
+}
+.tx-totals > div {
+  flex: 1 1 150px;
+}
+.tx-totals strong {
+  display: block;
+  font-size: 1.25rem;
+}
+.tx-totals {
+  border-block-start: 3px solid var(--primary);
+}
+.tx .tx-row:not(.btn) {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  text-align: start;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 14px 4px;
+}
+.tx .tx-row small {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+.tx-row bdi {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tx-icon {
+  display: inline-grid;
+  place-items: center;
+  background: var(--primary);
+  color: white;
+  border-radius: 14px;
+  font-size: 20px;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+}
+.tx-day h3 {
+  font-size: 0.95rem;
+}
+.tx-day > .fin-row {
+  padding-bottom: 12px;
+}
+.tx-link {
+  width: 100%;
+  text-align: start;
+}
+.tx dd {
+  margin: 0;
+  font-weight: 600;
+}
+dialog.tx-modal {
+  padding: 22px;
+  max-height: 92dvh;
+  inline-size: min(540px, 96vw);
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overscroll-behavior: contain;
+}
+dialog.tx-modal::backdrop {
+  background: #0b133678;
+  backdrop-filter: blur(4px);
+}
+.tx-form footer {
+  position: sticky;
+  bottom: -22px;
+  background: var(--card);
+  padding-block: 12px;
+  border-top: 1px solid var(--border);
+  z-index: 2;
+}
+.tx-form footer .btn {
+  min-height: 46px;
+  flex-grow: 1;
+}
+.tx-panel {
+  margin-inline-end: 0;
+  margin-block: 0;
+  block-size: 100dvh;
+  max-height: 100dvh !important;
+}
+@media (max-width: 600px) {
+  dialog.tx-modal {
+    margin: auto 0 0;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    max-block-size: 100dvh;
+    block-size: 100dvh;
+    padding: 14px;
+    border-radius: 0;
+  }
+  .tx-form footer {
+    bottom: -14px;
+    padding-block-end: max(12px, env(safe-area-inset-bottom));
+  }
+  .tx-form footer .btn {
+    padding-inline: 7px;
+    font-size: 0.8rem;
+  }
+  .tx-types button {
+    flex-basis: 42%;
+  }
+  .tx .tx-row:not(.btn) {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .tx-row .tx-icon {
+    grid-row: span 2;
+  }
+  .tx-row bdi {
+    grid-column: 2;
+  }
+  .tx-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tx-modal .segmented button {
+    padding-inline: 4px;
+    font-size: 0.8rem;
+  }
+}
+.tx-tabs {
+  padding-block: 5px;
+  flex-wrap: nowrap;
+}
+.tx .tx-tabs button:not(.btn) {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted-foreground);
+}
+.tx .tx-tabs button[aria-pressed='true']:not(.btn) {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+}
+.tx .tx-suggestions button:not(.btn) {
+  padding-inline: 8px;
+  font-size: 0.8rem;
+}
+@media (max-width: 600px) {
+  .tx .tx-tabs button:not(.btn) {
+    padding-inline: 5px;
+    font-size: 0.8rem;
+  }
+  .tx .tx-filters .fin-row > select {
+    flex-basis: 42%;
+    font-size: 0.85rem;
+  }
+  .tx.tx.finance {
+    gap: 10px;
+  }
+  .tx .tx-totals {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tx .tx-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tx .tx-totals strong {
+    font-size: 1rem;
+  }
+  .tx .tx-filters {
+    gap: 8px;
+    padding: 12px;
+  }
+  .tx .tx-day h3 {
+    font-size: 0.9rem;
+  }
+}

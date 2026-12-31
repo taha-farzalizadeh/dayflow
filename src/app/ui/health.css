@@ -1,0 +1,112 @@
+.health {
+  --primary: #88e3cb;
+  --on-primary: #102824;
+}
+.health-grid,
+.dose-fields {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+.health-grid {
+  margin-top: 16px;
+}
+.health .dose-hero {
+  background: radial-gradient(ellipse at 95% 0, #173630, transparent 70%), #0b1110;
+  border: 1px solid #233730;
+  padding: 20px;
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 20px;
+}
+.dose-hero progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--primary);
+}
+.health .dose-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  padding: 16px 4px;
+}
+.dose-row time {
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+.dose-row small {
+  display: block;
+}
+.dose-row b {
+  font-size: 0.8rem;
+}
+.dose-row[data-state='taken'] b {
+  color: var(--primary);
+  animation: tap 0.28s;
+}
+.dose-row[data-state='missed'] b {
+  color: var(--money-out);
+}
+.med-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  padding: 16px;
+  margin-block: 12px;
+  animation: lift 0.2s;
+}
+.med-card img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.med-card svg,
+.health .med-card button {
+  color: var(--primary);
+}
+.health p {
+  color: #b9c4c7;
+  margin-block: 8px;
+}
+#dose-history {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding-block: 16px;
+}
+.med-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.med-slot label {
+  flex: 1;
+}
+.med-form > .primary {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  margin-top: 12px;
+}
+.dose-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 760px) {
+  .health-grid {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 32px;
+  }
+  #dose-history .dose-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .bottom-nav .nav-item span {
+    font-size: 9px;
+  }
+}

@@ -1,0 +1,70 @@
+.vault {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.vault form {
+  width: min(100%, 360px);
+  gap: 16px;
+}
+.safe header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.safe h2 {
+  font-size: 1.04rem;
+}
+.safe header b {
+  color: var(--money-in);
+  background: #18332d;
+  border-radius: 12px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+.safe :is(label, p, summary) {
+  font-size: 0.9rem;
+}
+.safe :is(input, select) {
+  display: block;
+  width: 100%;
+  margin-block: 6px;
+}
+.safe small {
+  color: var(--muted-foreground);
+  line-height: 1.8;
+}
+.safe summary {
+  cursor: pointer;
+  color: var(--primary);
+  padding-block: 12px;
+}
+.safe code {
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--background);
+}
+.safe progress {
+  width: 100%;
+}
+.safe [role='alert'] {
+  color: var(--money-out);
+}
+.col.settings-layout {
+  gap: 16px;
+  max-inline-size: 68rem;
+  margin: auto;
+}
+@media (min-width: 900px) {
+  .col.settings-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .settings-layout > h1 {
+    grid-column: 1/-1;
+  }
+}

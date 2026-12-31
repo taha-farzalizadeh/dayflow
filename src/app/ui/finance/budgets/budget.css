@@ -1,0 +1,153 @@
+.bud-stack,
+.bud-grid,
+.bud-cards,
+.bud-metrics {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
+  min-width: 0;
+}
+.bud-grid {
+  gap: 22px;
+}
+.bud-stack.card {
+  gap: 11px;
+  padding: 20px;
+}
+.bud-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+.budgets .bud-tools {
+  justify-content: flex-start;
+}
+.budgets .bud-tools > select {
+  width: auto;
+  flex: 0 1 auto;
+}
+.budgets .bud-tools > .fin-row {
+  margin-inline-end: auto;
+}
+.budgets .tx-tabs {
+  flex-wrap: wrap;
+}
+.budgets .bud-back:not(.btn) {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+}
+.bud-number {
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  letter-spacing: -0.035em;
+  text-align: match-parent;
+}
+.bud-metrics {
+  border-block-start: 1px solid #ffffff42;
+  padding-top: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bud-metrics strong {
+  font-size: 1.1rem;
+}
+.budgets progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 10px;
+  border: none;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--muted);
+  accent-color: var(--primary);
+}
+.budgets progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+.budgets progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 20px;
+}
+.budgets .fin-total progress::-webkit-progress-bar {
+  background: #ffffff35;
+}
+.budgets .fin-total progress::-webkit-progress-value {
+  background: #a6eddb;
+}
+.budgets .fin-total .tx-chips button:not(.btn) {
+  background: #ffffff14;
+  border-color: #ffffff50;
+  color: white;
+}
+.budgets .fin-total .tx-chips button:not(.btn):hover {
+  background: #ffffff35;
+}
+.bud-status {
+  padding: 5px 9px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.bud-status.overspent,
+.bud-status.reached {
+  color: var(--money-out);
+  background: color-mix(in srgb, var(--money-out) 10%, var(--card));
+}
+.bud-status.approaching,
+.bud-status.critical {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--budget-warn) 23%, var(--card));
+}
+article.bud-stack:has(.overspent) progress::-webkit-progress-value,
+article.bud-stack:has(.reached) progress::-webkit-progress-value {
+  background: var(--money-out);
+}
+article.bud-stack:has(.approaching) progress::-webkit-progress-value,
+article.bud-stack:has(.critical) progress::-webkit-progress-value {
+  background: var(--budget-warn);
+}
+.bud-stack hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.budget-preview {
+  overflow-wrap: anywhere;
+}
+.budget-preview h2 {
+  font-size: 1.05rem;
+}
+.budget-preview small {
+  color: var(--muted-foreground);
+}
+.budgets details[open] summary {
+  margin-bottom: 10px;
+}
+.budgets .card p {
+  padding: 0;
+}
+@media (min-width: 768px) {
+  .bud-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(285px, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .bud-stack.card {
+    padding: 14px;
+  }
+  .budgets .bud-tools > select {
+    flex: 1 1 42%;
+  }
+  .budgets .tx-tabs button {
+    flex: 1 1 40%;
+  }
+  .bud-metrics strong {
+    font-size: 0.95rem;
+  }
+  .bud-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
