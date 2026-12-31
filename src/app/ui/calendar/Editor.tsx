@@ -245,7 +245,7 @@ function ReadyForm({ draft = {}, close, c }: FormProps & { c: Cal }) {
             name="date"
             required
             dir="ltr"
-            type={j ? 'text' : 'date'}
+            calendar={j}
             value={date}
             onChange={(e) => go(e.target.value)}
           />
@@ -305,7 +305,7 @@ function ReadyForm({ draft = {}, close, c }: FormProps & { c: Cal }) {
         <Input
           name="last"
           dir="ltr"
-          type={j ? 'text' : 'date'}
+          calendar={j}
           value={last}
           onChange={(e) => until(e.target.value)}
         />

@@ -144,9 +144,7 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
   const ids = new Set(scope.map((a) => a.id));
   const rows = transactions.filter((t) => ids.has(t.accountId) && t.date >= start && t.date <= end);
   const currencyRows = group(rows, (t) => byId.get(t.accountId)!.currency);
-  const visibleCards = cards
-    .filter((c) => ids.has(c.accountId) && (focus?.archivedAt || !!c.archivedAt === archived))
-    .sort((a, b) => Number(b.id === prefs.card) - Number(a.id === prefs.card));
+  const linked = group(cards.filter(c=>!c.archivedAt).sort((a,b)=>Number(b.id===prefs.card)-Number(a.id===prefs.card)), c=>c.accountId);
   const names=new Map(categories.map(c=>[c.id,categoryName(c,lang)]));
   const category = (id?: string) => names.get(id??'') ?? l('uncat');
 
@@ -403,98 +401,23 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
                 {l(archived ? 'active' : 'archived')}
               </Button>
             </div>
-            {list.map((a) => (
-              <Button
-                key={a.id}
-                className="fin-account"
-                aria-pressed={focus?.id === a.id}
-                onClick={() => {
-                  setSelected(focus?.id === a.id ? '' : a.id);
-                  setHistory(false);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <span style={{ background: a.color }}>{a.icon==='¤'?<IconWallet/>:a.icon}</span>
-                <div>
-                  {a.name}
-                  <small>
-                    {l(a.kind)}
-                    {a.id === prefs.account ? ' · ' + l('default') : ''}
-                  </small>
-                </div>
-                {money(balance(a.id), a.currency)}
-              </Button>
-            ))}
-            {!list.length && <p>{archived ? l('empty') : l('start')}</p>}
-          </section>
-          <section className="card">
-            <div className="fin-row">
-              <h2>
-                {l('cards')}
-                {archived && !focus ? ' · ' + l('archived') : ''}
-              </h2>
-              {active.length > 0 && !archived && (
-                <Button className="btn btn-primary" onClick={() => setEdit({ kind: 'card' })}>
-                  + {l('newCard')}
+            <div className="wallet-deck">
+              {list.map(a=>{
+                const old=linked.get(a.id) ?? [];
+                const number=a.last4 ?? old[0]?.last4;
+                const bank=a.bankName || old[0]?.bankName;
+                const brand=bank && bank!==a.name ? bank : '';
+                return <Button key={a.id} className="wallet-face" style={{'--tint':a.color} as React.CSSProperties} aria-pressed={focus?.id===a.id}
+                  onClick={()=>{setSelected(focus?.id===a.id?'':a.id);setHistory(false);window.scrollTo(0,0)}}>
+                  <span className="wallet-top"><strong>{a.name}</strong><small>{a.id===prefs.account?l('default'):brand ? l(a.kind) : null}</small></span>
+                  <span className="wallet-brand"><i aria-hidden="true"/>{brand || l(a.kind)}</span>
+                  {number ? <bdi className="wallet-digits" dir="ltr">•••• •••• •••• {fctx.numerals==='arabext'?number.replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]!):number}</bdi> : <IconWallet/>}
+                  {old.slice(1).map(c=><small key={c.id}>{c.nickname} <bdi dir="ltr">•••• {c.last4}</bdi></small>)}
+                  {money(balance(a.id),a.currency)}
                 </Button>
-              )}
-            </div>
-            <div className="fin-deck">
-              {visibleCards.map((c) => {
-                const expired =
-                  c.expiryMonth && c.expiryYear && new Date(c.expiryYear, c.expiryMonth, 1) <= new Date();
-                const status = expired ? 'expired' : c.status;
-                return (
-                  <article key={c.id}>
-                    <div className="fin-plastic" style={{ backgroundColor: c.color ?? '#4438ae' }}>
-                      <div className="fin-row">
-                        <strong>{c.nickname}</strong>
-                        <span>{l(c.archivedAt ? 'archived' : status)}</span>
-                      </div>
-                      <small>{[c.bankName, byId.get(c.accountId)?.name].filter(Boolean).join(' · ')}</small>
-                      <i aria-hidden="true" />
-                      <div className="fin-row">
-                        <bdi dir="ltr">••••　••••　••••　{hidden ? '••••' : (c.last4 ?? '••••')}</bdi>
-                        <bdi dir="ltr">
-                          {!hidden &&
-                            c.expiryYear &&
-                            String(c.expiryMonth).padStart(2, '0') + '/' + String(c.expiryYear).slice(-2)}
-                        </bdi>
-                      </div>
-                    </div>
-                    {!focus?.archivedAt && (
-                      <div className="fin-row">
-                        {!c.archivedAt && (
-                          <>
-                            <Button onClick={() => setEdit({ kind: 'card', item: c })}>{l('edit')}</Button>
-                            {status === 'active' &&
-                              (prefs.card === c.id ? (
-                                <small>★ {l('default')}</small>
-                              ) : (
-                                <Button onClick={() => run(() => service.setPreference('card', c.id))}>
-                                  {l('makeDefault')}
-                                </Button>
-                              ))}
-                          </>
-                        )}
-                        <Button
-                          onClick={() =>
-                            run(
-                              () =>
-                                service.updateCard(c.id, { archivedAt: c.archivedAt ? null : Date.now() }),
-                              !c.archivedAt,
-                            )
-                          }
-                        >
-                          {l(c.archivedAt ? 'restore' : 'archive')}
-                        </Button>
-                      </div>
-                    )}
-                  </article>
-                );
               })}
             </div>
-            {!visibleCards.length && <p>{l(archived ? 'empty' : 'noCards')}</p>}
+            {!list.length && <p>{archived ? l('empty') : l('start')}</p>}
           </section>
           <BudgetPreview open={budgetsPage} anchor={anchor} jalali={jalali}/>
           <section className="card">
@@ -515,8 +438,7 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
       {edit && (
         <Editor
           edit={edit}
-          accounts={active}
-          selected={focus?.id ?? active[0]?.id}
+          previousDigits={edit.item && linked.get(edit.item.id)?.[0]?.last4}
           service={service}
           toman={!!prefs.toman}
           close={() => setEdit(undefined)}

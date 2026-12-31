@@ -114,8 +114,7 @@ function Detail({
           [
             [l('type'), t.feeFor ? l('fee') : l(t.kind)],
             [l('when'), date(t.date) + ' · ' + time(t.occurredAt)],
-            [l('account'), a.name],
-            [l('card'), card?.nickname],
+            [l('account'), [a.name,card?.nickname].filter(Boolean).join(' · ')],
             [
               l('category'),
               cat?.parentId

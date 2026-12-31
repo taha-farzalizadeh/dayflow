@@ -75,7 +75,7 @@ export function repaymentPlan(spec: ScheduleSpec, fee: number, custom?: Part[]):
 }
 export type Contract = CreateDebtInput &
   Terms &
-  Pick<Debt, 'manualInstallments' | 'downMinor' | 'noDeadline' | 'feeMinor'> & {
+  { priorCount?: number } & Pick<Debt, 'manualInstallments' | 'downMinor' | 'noDeadline' | 'feeMinor'> & {
     parts: Part[];
     fund?: boolean;
     request: string;
@@ -122,7 +122,7 @@ export function obligations(db: DayflowDB) {
       atomic(async () => {
         const {
           parts,
-          request,
+          request, priorCount = 0,
           manualInstallments,
           downMinor,
           feeMinor,
@@ -145,6 +145,7 @@ export function obligations(db: DayflowDB) {
             parts.some((p) => p.interestComponentMinor))
         )
           throw Error('schedule');
+        if (!Number.isInteger(priorCount) || priorCount < 0 || priorCount >= parts.length || (priorCount && !manualInstallments)) throw Error('schedule');
         const key = 'contract.' + request;
         if (await db.table('settings').get(key)) throw Error('duplicate');
         if (input.accountId) await check(input.accountId, input.currency, cardId);
@@ -164,7 +165,7 @@ export function obligations(db: DayflowDB) {
           noDeadline,
         });
         for (const [i, row] of rows.entries())
-          await debt.installments.update(result.installments[i]!.id, row);
+          await debt.installments.update(result.installments[i]!.id, {...row, paidBeforeTracking: i < priorCount || undefined});
         if (fund) {
           if (!input.accountId) throw Error('account');
           const purchase = input.type === 'installment';
@@ -188,6 +189,12 @@ export function obligations(db: DayflowDB) {
         await db.table('settings').put({ key, value: id });
         return id;
       }),
+    removeLoan: (d: Debt) => atomic(async () => {
+      const current = await debt.debts.get(d.id);
+      if (!current || current.type !== 'loan' || current.rev !== d.rev) throw Error('changed');
+      for (const part of await children(d.id)) await debt.installments.softDelete(part.id);
+      await debt.debts.softDelete(d.id);
+    }),
     revise: (d: Debt, changes: Terms) =>
       atomic(async () => {
         if (changes.accountId && (changes.accountId !== d.accountId || changes.cardId !== d.cardId))
@@ -220,7 +227,7 @@ export function obligations(db: DayflowDB) {
         if (new Set(ids).size !== ids.length || ids.some((id) => !known.has(id))) throw Error('schedule');
         for (const i of old) {
           const part = parts.find((p) => p.id === i.id);
-          if (paid.has(i.id) || i.paidTransactionId || i.discountMinor) {
+          if (i.paidBeforeTracking || paid.has(i.id) || i.paidTransactionId || i.discountMinor) {
             if (
               !part ||
               part.amountMinor !== i.amountMinor ||
@@ -230,7 +237,7 @@ export function obligations(db: DayflowDB) {
             )
               throw Error('changed');
             if (part.dueDate !== i.dueDate) {
-              if (i.paidTransactionId || i.discountMinor || part.dueDate < i.dueDate || part.dueDate < today)
+              if (i.paidBeforeTracking || i.paidTransactionId || i.discountMinor || part.dueDate < i.dueDate || part.dueDate < today)
                 throw Error('schedule');
               await debt.installments.update(i.id, { dueDate: part.dueDate });
             }

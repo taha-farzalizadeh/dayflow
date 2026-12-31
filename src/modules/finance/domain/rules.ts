@@ -57,6 +57,7 @@ export class InvalidRefundError extends DomainError {
 // ─── Account validation ───────────────────────────────────────────────────────
 
 export function validateAccountInput(input: Partial<Account>): void {
+  if (input.last4 !== undefined && !/^[0-9]{4}$/.test(input.last4)) throw new DomainError('VALIDATION', 'Expected four digits');
   if (input.kind === 'credit') {
     if (input.creditLimitMinor === undefined || input.creditLimitMinor === null) {
       throw new DomainError('MISSING_CREDIT_LIMIT', 'Credit accounts must have a credit limit');

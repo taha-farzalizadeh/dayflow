@@ -90,7 +90,7 @@ export function Shopping({ back, transaction }: { back: () => void; transaction:
   }
   const warning = error && (
     <p role="alert">
-      {l('Check the amount, account or duplicate item.', 'مبلغ، حساب یا تکراری بودن کالا را بررسی کنید.')}
+      {l('Check the amount, card or duplicate item.', 'مبلغ، کارت یا تکراری بودن کالا را بررسی کنید.')}
     </p>
   );
   const pending = items.filter((x) => (toggles[x.id] ?? x.checked) && !x.transactionId);
@@ -256,7 +256,7 @@ export function Shopping({ back, transaction }: { back: () => void; transaction:
               }}
             >
               <label>
-                {l('Account', 'حساب')}
+                {l('Card', 'کارت')}
                 <NativeSelect name="account" defaultValue={prefs.account}>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>

@@ -1,26 +1,26 @@
-import { Button, Input, NativeSelect, Dialog } from '../Controls';
+import { Button, Input, NativeSelect, Dialog, BottomSheet } from '../Controls';
 import { useState } from 'react';
 
 import { normalizeDigits, parseDisplayAmount } from '../../../core/domain/money';
-import type { Account, Card, FinanceEnhancedService } from '../../../modules/finance';
+import type { Account, FinanceEnhancedService } from '../../../modules/finance';
 import {useApp} from '../context';
 import {currencyLabel} from '../format';
+import { banks, bankKey, findBank } from './banks';
+import { IconCheckCircle, IconSearch, IconX } from '../icons';
 import { useLabels } from './labels';
 
-export type Edit = { kind: 'account'; item?: Account } | { kind: 'card'; item?: Card };
+export type Edit = { kind: 'account'; item?: Account };
 export const symbols = { bank: '▥', wallet: '◫', cash: '¤', savings: '◆' };
 export function Editor({
   edit,
-  accounts,
-  selected,
+  previousDigits,
   service,
   toman,
   close,
   done,
 }: {
   edit: Edit;
-  accounts: Account[];
-  selected?: string;
+  previousDigits?: string;
   service: FinanceEnhancedService;
   toman: boolean;
   close: () => void;
@@ -28,11 +28,25 @@ export function Editor({
 }) {
   const {lang} = useApp();
   const l = useLabels();
-  const a = edit.kind === 'account' ? edit.item : undefined,
-    c = edit.kind === 'card' ? edit.item : undefined;
+  const a = edit.item;
   const currency = a?.currency ?? 'IRR';
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
+
+  const [bank, setBank] = useState(a?.bankName ?? '');
+  const [name, setName] = useState(a?.name ?? '');
+  const [color, setColor] = useState(a?.color ?? '#5042b9');
+  const [choosing, choose] = useState(false);
+  const [query, search] = useState('');
+  const preset = findBank(bank);
+  const fa = lang === 'fa';
+  function selectBank(value: string) {
+    const match = findBank(value);
+    if (!name.trim() || name === bank) setName(value);
+    setBank(value);
+    if (match) setColor(match[2]);
+    choose(false);
+  }
 
   async function save(data: FormData) {
     const get = (key: string) => String(data.get(key) ?? '').trim();
@@ -43,9 +57,11 @@ export function Editor({
       return setError(l('safe'));
     setBusy(true);
     try {
-      if (edit.kind === 'account') {
+      const last4 = normalizeDigits(get('last4'));
+      if (last4 && !/^\d{4}$/.test(last4)) return setError(l('last'));
+
         const fields = {
-          name,
+          name, last4: last4 || undefined,
           bankName,
           color,
           icon: get('icon'),
@@ -66,26 +82,9 @@ export function Editor({
             openingBalanceMinor,
           });
         }
-      } else {
-        const last4 = normalizeDigits(get('last4')),
-          expiry = normalizeDigits(get('expiry')).match(/^(0?[1-9]|1[012])\/(\d{4})$/);
-        if (!/^\d{4}$/.test(last4) || !expiry || Number(expiry[2]) < 2024) return setError(l('badCard'));
-        const fields = {
-          nickname: name,
-          bankName,
-          color,
-          last4,
-          expiryMonth: Number(expiry[1]),
-          expiryYear: Number(expiry[2]),
-          accountId: get('accountId'),
-          status: get('status') as Card['status'],
-        };
-        if (c) await service.updateCard(c.id, fields);
-        else await service.createCard(fields);
-      }
       done();
     } catch (e) {
-      setError(e instanceof Error && 'code' in e && e.code === 'CARD_EXPIRED' ? l('badCard') : l('error'));
+      setError(l('error'));
     } finally {
       setBusy(false);
     }
@@ -94,7 +93,7 @@ export function Editor({
     <Dialog
       
       className="fin-editor"
-      title={edit.kind === 'account' ? l(a ? 'editAccount' : 'newAccount') : l(c ? 'editCard' : 'newCard')}
+      title={l(a ? 'editAccount' : 'newAccount')}
       close={()=>{if(!busy)close()}}
     >
       <form
@@ -105,18 +104,21 @@ export function Editor({
         }}
       >
         <h2 id="fin-title">
-          {edit.kind === 'account' ? l(a ? 'editAccount' : 'newAccount') : l(c ? 'editCard' : 'newCard')}
+          {l(a ? 'editAccount' : 'newAccount')}
         </h2>
+        <input type="hidden" name="bankName" value={bank} />
+        <Button type="button" className="bank-choice" onClick={() => { search(''); choose(true); }}>
+          <i style={{background:color}}/>
+          <span>{bank || l('bankName')}</span>
+          <IconSearch size={18}/>
+        </Button>
         <label>
-          {l(edit.kind === 'account' ? 'name' : 'nickname')}
-          <Input name="name" autoFocus required maxLength={60} defaultValue={a?.name ?? c?.nickname} />
+          {l('name')}
+          <Input name="name" required maxLength={60} value={name} onChange={e=>setName(e.target.value)} />
         </label>
-        <label>
-          {l('bankName')}
-          <Input name="bankName" maxLength={60} defaultValue={edit.item?.bankName} />
+        <label>{l('last')}
+          <Input dir="ltr" name="last4" inputMode="numeric" autoComplete="off" maxLength={4} defaultValue={a?.last4 ?? previousDigits} placeholder="••••"/>
         </label>
-        {edit.kind === 'account' ? (
-          <>
             {a?.kind !== 'credit' && (
               <label>
                 {l('kind')}
@@ -148,58 +150,15 @@ export function Editor({
                 ))}
               </NativeSelect>
             </label>
-          </>
-        ) : (
-          <>
-            <label>
-              {l('account')}
-              <NativeSelect name="accountId" required defaultValue={c?.accountId ?? selected}>
-                {accounts.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name} · {row.currency}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label>
-              {l('last')}
-              <Input
-                required
-                dir="ltr"
-                name="last4"
-                inputMode="numeric"
-                maxLength={4}
-                defaultValue={c?.last4}
-              />
-            </label>
-            <label>
-              {l('expiry')}
-              <Input
-                name="expiry"
-                required
-                dir="ltr"
-                maxLength={7}
-                defaultValue={
-                  c?.expiryYear ? String(c.expiryMonth).padStart(2, '0') + '/' + c.expiryYear : ''
-                }
-              />
-            </label>
-            <label>
-              {l('status')}
-              <NativeSelect name="status" defaultValue={c?.status}>
-                {(['active', 'blocked', 'expired', 'cancelled'] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {l(k)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-          </>
-        )}
         <label>
           {l('color')}
-          <Input name="color" type="color" defaultValue={edit.item?.color ?? '#5042b9'} />
+          <Input name="color" type="color" value={color} onChange={e=>setColor(e.target.value)} />
         </label>
+        {preset && color !== preset[2] && (
+          <Button type="button" className="btn btn-ghost" onClick={()=>setColor(preset[2])}>
+            {fa ? 'بازگرداندن رنگ بانک' : 'Restore bank color'}
+          </Button>
+        )}
         <small>{l('safe')}</small>
         {error && <strong role="alert">{error}</strong>}
         <footer>
@@ -211,6 +170,40 @@ export function Editor({
           </Button>
         </footer>
       </form>
+      {choosing && (
+        <BottomSheet title={l('bankName')} className="picker bank-picker" close={()=>choose(false)}>
+          <section>
+            <header>
+              <strong>{l('bankName')}</strong>
+              <Button type="button" aria-label={l('cancel')} onClick={()=>choose(false)}><IconX/></Button>
+            </header>
+            <label>
+              <IconSearch size={17}/>
+              <Input type="search" maxLength={60} value={query} onChange={e=>search(e.target.value)}
+                placeholder={fa?'جستجو یا نوشتن نام بانک':'Search or type a bank name'}
+                onKeyDown={e=>{
+                  if(e.key==='Enter'){e.preventDefault();if(query.trim())selectBank(query.trim())}
+                }}/>
+            </label>
+            <div className="pick-options">
+              {query.trim() && !findBank(query) && (
+                <Button type="button" onClick={()=>selectBank(query.trim())}>
+                  {fa?'استفاده از':'Use'} «{query.trim()}»
+                </Button>
+              )}
+              {bank && !query && <Button type="button" onClick={()=>{setBank('');choose(false)}}>
+                {fa?'حذف نام بانک':'Clear bank name'}
+              </Button>}
+              {banks.filter(([f,e])=>[f,e].some(v=>bankKey(v).includes(bankKey(query)))).map(b=>(
+                <Button key={b[1]} type="button" aria-pressed={preset===b} onClick={()=>selectBank(b[fa?0:1])}>
+                  <i style={{background:b[2]}}/><span>{b[fa?0:1]}</span>
+                  {preset===b && <IconCheckCircle size={18}/>}
+                </Button>
+              ))}
+            </div>
+          </section>
+        </BottomSheet>
+      )}
     </Dialog>
   );
 }

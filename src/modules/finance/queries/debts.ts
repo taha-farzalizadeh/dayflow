@@ -76,7 +76,7 @@ export async function collectInstallmentViews(
       paid.set(t.installmentId, (paid.get(t.installmentId) ?? 0) + Math.abs(t.amountMinor));
     }
     for (const inst of insts) {
-      const paidMinor = paid.get(inst.id) ?? 0;
+      const paidMinor = inst.paidBeforeTracking ? inst.amountMinor : paid.get(inst.id) ?? 0;
       const lateFeeMinor = inst.fixedLate??inst.penaltyMinor??(inst.paidTransactionId?Math.max(0,paidMinor-inst.amountMinor):computeLateFeeMinor(debt.lateFee,inst.amountMinor,inst.dueDate,asOf))
       const owedMinor=effectiveOwedMinor(inst.amountMinor-(inst.discountMinor??0),lateFeeMinor,paidMinor)
       const overdue=!debt.noDeadline&&owedMinor>0&&inst.dueDate<asOf

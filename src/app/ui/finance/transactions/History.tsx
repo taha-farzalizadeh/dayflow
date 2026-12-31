@@ -183,11 +183,11 @@ export function History({ data, select }: { data: Data; select: (id: string) => 
           <div className="tx-pair">
             <label>
               {l('startDate')}
-              <Input dir="ltr" type={j ? 'text' : 'date'} {...field('from')} />
+              <Input dir="ltr" calendar={j} {...field('from')} />
             </label>
             <label>
               {l('endDate')}
-              <Input dir="ltr" type={j ? 'text' : 'date'} {...field('to')} />
+              <Input dir="ltr" calendar={j} {...field('to')} />
             </label>
           </div>
         )}
@@ -219,17 +219,7 @@ export function History({ data, select }: { data: Data; select: (id: string) => 
                 ))}
               </NativeSelect>
             </label>
-            <label>
-              {l('card')}
-              <NativeSelect {...field('card')}>
-                {any}
-                {data.cards.map((c) => (
-                  <option value={c.id} key={c.id}>
-                    {c.nickname}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
+
             <label>
               {l('type')}
               <NativeSelect {...field('type')}>

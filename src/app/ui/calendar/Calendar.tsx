@@ -495,7 +495,7 @@ export function Calendar({
           key={day + view + j}
           aria-label={w('custom')}
           dir="ltr"
-          type={j ? 'text' : 'date'}
+          calendar={j}
           defaultValue={c.dateInput(displayDate(day, j))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();

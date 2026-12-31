@@ -8,6 +8,7 @@ export const accountSchema = z.object({
   name: z.string().min(1),
   kind: z.enum(['cash', 'bank', 'credit', 'savings', 'wallet']),
   currency: currencySchema,
+  last4: z.string().regex(/^\d{4}$/).optional(),
   bankName: z.string().optional(),
   /**
    * Opening balance transaction ID.
@@ -220,6 +221,7 @@ export const installmentSchema = z.object({
    */
   discountMinor:z.number().int().nonnegative().optional(),discountFor:z.string().optional(),
   penaltyMinor:z.number().int().nonnegative().optional(),fixedLate:z.number().int().nonnegative().optional(),financingMinor:z.number().int().nonnegative().optional(),
+  paidBeforeTracking: z.boolean().optional(),
   paidTransactionId: idSchema.nullable(),
 });
 export interface Installment extends z.infer<typeof installmentSchema> {}

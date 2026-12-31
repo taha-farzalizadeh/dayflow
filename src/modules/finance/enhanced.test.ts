@@ -27,10 +27,12 @@ describe('FinanceEnhancedService', () => {
         name: 'Checking',
         kind: 'bank',
         currency: 'IRR',
+        last4: '0123',
         openingBalanceMinor: 100_000,
       });
 
       expect(account.name).toBe('Checking');
+      expect(account.last4).toBe('0123');
       expect(account.kind).toBe('bank');
       
       const balance = await accountBalance(db, account.id);
@@ -105,7 +107,7 @@ describe('FinanceEnhancedService', () => {
         nickname: 'Main Card',
         last4: '1234',
         expiryMonth: 12,
-        expiryYear: 2026,
+        expiryYear: new Date().getFullYear() + 1,
         status: 'active',
       });
 

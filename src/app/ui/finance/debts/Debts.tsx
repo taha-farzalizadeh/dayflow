@@ -181,7 +181,7 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
               {!detail &&
                 (a.d.direction === 'owed_to_me' ? l('Incoming', 'دریافتی') : l('Outgoing', 'پرداختی')) +
                   ' · '}
-              {u.status(x, a.d)}{' '}
+              {x.part.paidBeforeTracking ? l('Paid before tracking','پرداخت پیش از ثبت وام') : u.status(x, a.d)}{' '}
               {overdue && ' · ' + num(daysBetween(x.dueDate, today)) + ' ' + l('days late', 'روز تأخیر')}
             </small>
           </span>
@@ -360,6 +360,10 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
         <h1>{r?.d.name ?? header}</h1>
         {r ? (
           <div className="cluster">
+            {r.d.type === 'loan' && <Button className="money-out" onClick={async()=>{
+              if(!await ask(l('Delete this loan and its schedule? Recorded transactions will remain.', 'وام و تمام اقساط آن حذف شوند؟ تراکنش‌های ثبت‌شده در کارت باقی می‌مانند.')))return;
+              try{await u.api.removeLoan(r.d);reset('all');saved()}catch{notify(w('error'))}
+            }}>{l('Delete loan','حذف وام')}</Button>}
             <Button onClick={() => show('edit')}>{l('Edit', 'ویرایش')}</Button>
             {r.d.status === 'active' && r.q.outstandingMinor > 0 ? (
               <>
@@ -436,12 +440,9 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
                   )}
                   {r.d.accountId && (
                     <Pair
-                      a={l('Account', 'حساب')}
+                      a={l('Card', 'کارت')}
                       b={data.accounts.find((x) => x.id === r.d.accountId)?.name}
                     />
-                  )}
-                  {r.d.cardId && (
-                    <Pair a={l('Card', 'کارت')} b={data.cards.find((x) => x.id === r.d.cardId)?.nickname} />
                   )}
                   {!r.d.noDeadline && r.lines.some((x) => x.owedMinor) && (
                     <Pair
@@ -834,7 +835,7 @@ function History({
       <FilterSheet title={<> {w('filters')} </>}>
         <div className="fields">
           <NativeSelect value={account} onChange={(e) => choose(e.target.value)}>
-            <option value="">{l('All accounts', 'همه حساب‌ها')}</option>
+            <option value="">{l('All cards', 'همه کارت‌ها')}</option>
             {data.accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}

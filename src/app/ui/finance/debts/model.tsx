@@ -199,7 +199,7 @@ export function DateInput({
       <Input
         required={required}
         dir="ltr"
-        type={u.j ? 'text' : 'date'}
+        calendar={u.j}
         value={value}
         onChange={(e) => change(e.target.value)}
       />
@@ -223,11 +223,10 @@ export function AccountFields({
   setCard: (s: string) => void;
   required?: boolean;
 }) {
-  const list = u.data.cards.filter((a) => a.accountId === account && !a.archivedAt && a.status === 'active');
   return (
     <div className="fields">
       <label>
-        {u.l('Account', 'حساب')}
+        {u.l('Card', 'کارت')}
         <NativeSelect
           required={required}
           value={account}
@@ -246,19 +245,6 @@ export function AccountFields({
             ))}
         </NativeSelect>
       </label>
-      {!!list.length && (
-        <label>
-          {u.l('Card', 'کارت')}
-          <NativeSelect value={card} onChange={(e) => setCard(e.target.value)}>
-            <option value="">—</option>
-            {list.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nickname} {a.last4}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-      )}
     </div>
   );
 }
@@ -310,8 +296,8 @@ export function Editor({
                       'تاریخ نباید قبل از قرارداد و آخرین پرداخت باشد.',
                     )
                   : l(
-                      'Check amounts, dates and account. Nothing was posted.',
-                      'مبلغ، تاریخ و حساب را بررسی کنید. ثبت انجام نشد.',
+                      'Check amounts, dates and card. Nothing was posted.',
+                      'مبلغ، تاریخ و کارت را بررسی کنید. ثبت انجام نشد.',
                     ),
       );
     } finally {

@@ -66,7 +66,7 @@ export function EntryForm({
   const text = (en: string, fa: string) => (lang === 'fa' ? fa : en);
   const currencyDefault = 'IRR';
   const cash = text('Cash', 'نقدی'),
-    unassigned = text('Unassigned', 'بدون حساب');
+    unassigned = text('Unassigned', 'بدون کارت');
   const [kind, setKind] = useState<Entry['kind']>(
     draft.transfer
       ? 'transfer'
@@ -159,14 +159,6 @@ export function EntryForm({
     .map((k) => categories.find((c) => c.id === k))
     .filter((c) => !!c)
     .slice(0, 4);
-  const cards = data.cards.filter(
-    (c) =>
-      c.accountId === id &&
-      ((!c.archivedAt &&
-        c.status === 'active' &&
-        (!c.expiryYear || new Date(c.expiryYear, c.expiryMonth!, 1) > new Date())) ||
-        old?.cardId === c.id),
-  );
   const parse = (s: string) => parseDisplayAmount(s, currency, toman);
   const show = (n: number) => groupNumber(decimal(n, currency, toman).replace(/\.0+$/, ''));
   const suggestions = [
@@ -303,8 +295,8 @@ export function EntryForm({
   const canRepeat = !virtual && !old && (kind === 'expense' || kind === 'income');
   function accountLabel(a: (typeof active)[number]) {
     if (cashAccount?.id === a.id && ['Cash', 'نقدی'].includes(a.name)) return cash;
-    if (unassignedAccount?.id === a.id && ['Unassigned', 'بدون حساب'].includes(a.name)) return unassigned;
-    return a.name;
+    if (unassignedAccount?.id === a.id && ['Unassigned', 'بدون حساب','بدون کارت'].includes(a.name)) return unassigned;
+    return a.last4 ? a.name + ' · ' + a.last4 : a.name;
   }
   const choices = active
     .filter((a) => !old || transfer || a.currency === currency)
@@ -554,20 +546,6 @@ export function EntryForm({
           {l('tags')}
           <Input name="tags" defaultValue={seed?.tags.join(', ')} />
         </label>
-        {!transfer && cards.length > 0 && (
-          <label>
-            {l('card')}
-            <NativeSelect value={card} onChange={(e) => setCard(e.target.value)}>
-              <option value="">{l('none')}</option>
-              {cards.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.id === data.prefs.card ? '★ ' : ''}
-                  {c.nickname}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-        )}
         <label>
           {l('calendar')}
           <NativeSelect
@@ -603,7 +581,7 @@ export function EntryForm({
               }}
               dir="ltr"
               required
-              type={j ? 'text' : 'date'}
+              calendar={j}
               defaultValue={displayDate(date, j)}
             />
           </label>
@@ -682,7 +660,7 @@ export function EntryForm({
                 key={String(j)}
                 name="until"
                 dir="ltr"
-                type={j ? 'text' : 'date'}
+                calendar={j}
                 defaultValue={displayDate(until, j)}
               />
             </label>

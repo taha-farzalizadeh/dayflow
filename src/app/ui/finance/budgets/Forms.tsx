@@ -61,7 +61,7 @@ export function DateField({
   return (
     <label>
       {label}
-      <Input required name={name} dir="ltr" type={j ? 'text' : 'date'} defaultValue={displayDate(value, j)} />
+      <Input required name={name} dir="ltr" calendar={j} defaultValue={displayDate(value, j)} />
     </label>
   );
 }

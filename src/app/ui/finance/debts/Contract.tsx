@@ -1,3 +1,4 @@
+import { normalizeDigits } from '../../../../core/domain/money';
 import { Button, Input, NativeSelect, Textarea } from '../../Controls';
 import { useState } from 'react';
 
@@ -223,7 +224,7 @@ export function Contract({
     [first, due] = useState('');
   const [total, amount] = useState(''),
     [down, advance] = useState(''),
-    [count, n] = useState('1'),
+    [count, n] = useState('1'), [prior, setPrior] = useState(''),
     [frequency, period] = useState<ScheduleSpec['frequency']>('monthly'),
     [mode, interest] = useState<'flat' | 'none' | 'declining'>('none'),
     [rate, apr] = useState(''),
@@ -265,6 +266,7 @@ export function Contract({
     if (downMinor < 0 || principalMinor <= 0 || !startDate || annualRateBps < 0 || annualRateBps > 1000000)
       throw Error('schedule');
     const parts = repaymentPlan(spec, feeMinor, custom);
+    if (loan && (!Number.isInteger(+prior) || +prior < 0 || +prior >= parts.length)) throw Error('schedule');
     return { spec, parts, feeMinor, downMinor, noDeadline: personal && !first && !rows && +count === 1 };
   }
   let preview: ReturnType<typeof plan> | undefined;
@@ -311,6 +313,7 @@ export function Contract({
       currency: c,
       schedule: rows || noDeadline ? undefined : { count: spec.count, frequency },
       lateFee: late ? { flatMinor: late, graceDays: +v('grace') } : undefined,
+      priorCount: loan ? +prior : 0,
       manualInstallments: loan || undefined,
       fund: !loan && f.has('fund'),
     });
@@ -338,7 +341,7 @@ export function Contract({
                 }
                 choose(k);
                 set(null);
-                n('1');
+                n('1');setPrior('');
                 interest('none');
                 cost('');
                 due('');
@@ -409,16 +412,17 @@ export function Contract({
             <>
               <div className="fields">
                 <label>
-                  {l('Installment count', 'تعداد اقساط')}
+                  {l('Total installments', 'تعداد کل اقساط')}
                   <Input
                     required
-                    type="number"
-                    min="1"
-                    max="1200"
+                    inputMode="numeric"
                     value={count}
-                    onChange={(e) => n(e.target.value)}
+                    onChange={(e) => n(normalizeDigits(e.target.value))}
                   />
                 </label>
+                {loan && <label>{l('Already paid', 'تعداد اقساط پرداخت‌شده')}
+                  <Input inputMode="numeric" placeholder="0" value={prior} onChange={e=>setPrior(normalizeDigits(e.target.value))}/>
+                </label>}
                 {!loan && (
                   <label>
                     {l('Frequency', 'دوره پرداخت')}
@@ -444,10 +448,16 @@ export function Contract({
                       : l('First due date · defaults to one period later', 'سررسید اول · پیش‌فرض یک دوره بعد')
                 }
                 value={first}
-                change={due}
+                change={value=>{due(value);if(loan)try{if(value && (start===first || u.read(value)<u.read(start)))begin(value)}catch{}}}
               />
             </>
           )}
+          {loan && !rows && prior && (!Number.isInteger(+prior)||+prior < 0||+prior >= +count) && <p role="alert">{l('Already paid must be less than the total number of installments.', 'تعداد اقساط پرداخت‌شده باید کمتر از تعداد کل اقساط باشد.')}</p>}
+          {loan && +prior > 0 && <div className="ob-preview">
+            <small>{l('Use the original first due date. Earlier payments do not change card balances.', 'سررسید اولین قسط وام را وارد کنید. پرداخت‌های قبلی از کارت کسر نمی‌شوند.')}</small>
+            {preview && <><Pair a={l('Next unpaid installment','اولین قسط پرداخت‌نشده')} b={u.format(preview.parts[+prior]!.dueDate)}/>
+            <Pair a={l('Remaining','مانده وام')} b={u.money(sum(preview.parts.slice(+prior).map(x=>x.amountMinor)),c)}/></>}
+          </div>}
           {!loan && (
             <details>
               <summary>{l('Interest & fees', 'سود و کارمزد')}</summary>
@@ -553,8 +563,8 @@ export function Contract({
           {purchase
             ? l('Post down payment as spending', 'ثبت پیش‌پرداخت به عنوان هزینه')
             : kind === 'owed_to_me'
-              ? l('Deduct the amount lent', 'کسر مبلغ پرداختی از حساب')
-              : l('Deposit borrowed funds', 'واریز اصل مبلغ به حساب')}
+              ? l('Deduct the amount lent', 'کسر مبلغ پرداختی از کارت')
+              : l('Deposit borrowed funds', 'واریز اصل مبلغ به کارت')}
         </label>
       )}
       <details>

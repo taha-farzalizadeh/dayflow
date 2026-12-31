@@ -240,7 +240,7 @@ export function Payment({
       </details>
       {!account ? (
         <p role="alert">
-          {l('Create an active account in this currency first.', 'ابتدا یک حساب فعال با این ارز ایجاد کنید.')}
+          {l('Create an active card in this currency first.', 'ابتدا یک کارت فعال با این ارز ایجاد کنید.')}
         </p>
       ) : !valid ? (
         <p role="alert">
@@ -252,9 +252,9 @@ export function Payment({
       ) : (
         preview && (
           <div className="ob-preview">
-            <Pair a={l('Account before', 'موجودی قبل')} b={cash(preview.balance)} />
+            <Pair a={l('Card before', 'موجودی قبل')} b={cash(preview.balance)} />
             <Pair
-              a={l('Account after', 'موجودی بعد')}
+              a={l('Card after', 'موجودی بعد')}
               b={cash(preview.balance + (incoming ? amount : -amount) - feeMinor)}
             />
             <Pair

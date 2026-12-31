@@ -412,13 +412,12 @@ function Page({
         l('type'),
         l('title'),
         l('account'),
-        l('card'),
         l('category'),
         l('description'),
         l('tags'),
         l('amount'),
       ],
-      amounts: [9],
+      amounts: [8],
       rows:
         (exporting || print) && sheet === 0
           ? current.map((x) => [
@@ -426,8 +425,7 @@ function Page({
               new Date(x.occurredAt).toLocaleTimeString(lang,{hour12:fctx.h12,numberingSystem:fctx.numerals}),
               l(x.kind),
               title(x),
-              account(x.accountId),
-              cards.find((y) => y.id === x.cardId)?.nickname ?? '',
+              [account(x.accountId),cards.find(y=>y.id===x.cardId)?.nickname].filter(Boolean).join(' · '),
               label(cat(x)),
               x.note ?? '',
               x.tags.join(', '),
@@ -646,19 +644,7 @@ function Page({
           ))}
         </NativeSelect></label>
 
-            <label>
-              {l('card')}
-              <NativeSelect {...field('card')}>
-                {any}
-                {cards
-                  .filter((x) => accountsView.some((a) => a.id === x.accountId))
-                  .map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.nickname}
-                    </option>
-                  ))}
-              </NativeSelect>
-            </label>
+
             <label>
               {l('category')}
               <NativeSelect {...field('category')}>
@@ -711,7 +697,7 @@ function Page({
           {(['start', 'end'] as const).map((k) => (
             <label key={k}>
               {l(k === 'start' ? 'startDate' : 'endDate')}
-              <Input required name={k} type={j ? 'text' : 'date'} defaultValue={displayDate(custom[k], j)} />
+              <Input required name={k} calendar={j} defaultValue={displayDate(custom[k], j)} />
             </label>
           ))}
           <Button>{l('filters')}</Button>

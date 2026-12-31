@@ -1,3 +1,4 @@
+import { currentZonedDateKey, deviceTimeZone } from '../../../core/calendar/timezone';
 import type { DayflowDB } from '../../../core/db/database';
 import { rwTransaction } from '../../../core/db/transaction';
 import { stampCreate, stampUpdate, stampDelete } from '../../../core/sync/meta';
@@ -65,6 +66,7 @@ export class FinanceEnhancedService {
     name: string;
     kind: Account['kind'];
     currency: CurrencyCode;
+    last4?: string;
     bankName?: string;
     creditLimitMinor?: number;
     includeInNetWorth?: boolean;
@@ -83,6 +85,7 @@ export class FinanceEnhancedService {
         name: input.name,
         kind: input.kind,
         currency: input.currency,
+        last4: input.last4,
         bankName: input.bankName,
         creditLimitMinor: input.creditLimitMinor,
         includeInNetWorth: input.includeInNetWorth ?? true,
@@ -101,7 +104,7 @@ export class FinanceEnhancedService {
           accountId: account.id,
           kind: 'opening',
           amountMinor: input.openingBalanceMinor,
-          date: new Date().toISOString().split('T')[0]!,
+          date: currentZonedDateKey(deviceTimeZone()),
           occurredAt: Date.now(),
           tags: [],
           attachments: [],
@@ -128,6 +131,7 @@ export class FinanceEnhancedService {
         Account,
         | 'kind'
         | 'name'
+        | 'last4'
         | 'bankName'
         | 'creditLimitMinor'
         | 'includeInNetWorth'
@@ -331,7 +335,7 @@ export class FinanceEnhancedService {
     // Check for duplicates
     const recentTxs = await this.transactionRepo.getRecent(100);
     const delta = toDelta(input.kind, input.amountMinor);
-    const date = input.date ?? new Date().toISOString().split('T')[0]!;
+    const date = input.date ?? currentZonedDateKey(deviceTimeZone());
 
     if (isDuplicate({ accountId: input.accountId, amountMinor: delta, date }, recentTxs)) {
       throw new DuplicateTransactionError(
@@ -401,7 +405,7 @@ export class FinanceEnhancedService {
       accountId: input.accountId,
       kind: input.kind,
       amountMinor: delta,
-      date: input.date ?? new Date().toISOString().split('T')[0]!,
+      date: input.date ?? currentZonedDateKey(deviceTimeZone()),
       occurredAt: Date.now(),
       categoryId: input.categoryId,
       payee: input.payee,
@@ -440,7 +444,7 @@ export class FinanceEnhancedService {
       validateTransfer(fromAccount, toAccount, input.amountMinor);
 
       const transferId = uuidv7();
-      const date = input.date ?? new Date().toISOString().split('T')[0]!;
+      const date = input.date ?? currentZonedDateKey(deviceTimeZone());
       const occurredAt = Date.now();
 
       const fromTx: Transaction = {
@@ -503,7 +507,7 @@ export class FinanceEnhancedService {
       accountId: originalTx.accountId,
       kind: 'refund',
       amountMinor: input.refundAmountMinor,
-      date: input.date ?? new Date().toISOString().split('T')[0]!,
+      date: input.date ?? currentZonedDateKey(deviceTimeZone()),
       occurredAt: Date.now(),
       categoryId: originalTx.categoryId,
       note: input.note,

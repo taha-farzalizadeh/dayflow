@@ -296,7 +296,7 @@ export function ReminderPanel({
         </NativeSelect>
       </div>
       <Input
-        type={pref.j ? 'text' : 'date'}
+        calendar={pref.j}
         aria-label={w('custom')}
         onChange={(e) => {
           try {

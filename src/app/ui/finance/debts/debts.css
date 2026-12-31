@@ -510,3 +510,24 @@
 .main-content:has(.ob) {
   animation-name: lift;
 }
+
+.planner .ob-form {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  padding-block-start: 14px;
+}
+.ob-form :is(.fields,fieldset,details[open]) {
+  display: grid;
+  gap: 12px;
+  margin-block: 0;
+}
+.ob-form .ob-switch { margin: 0; gap: 8px; }
+.ob-form label:not(:has(input[type=checkbox])) {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.ob-form fieldset { padding: 12px; }
+.ob-form footer { border-top: 1px solid var(--border); z-index: 1; }
+.ob-form fieldset + fieldset { margin-block-start: 12px; }

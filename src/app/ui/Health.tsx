@@ -260,7 +260,7 @@ export function Health() {
           {!!span && (
             <Input
               key={start + String(j)}
-              type={j ? 'text' : 'date'}
+              calendar={j}
               dir="ltr"
               defaultValue={c.dateInput(displayDate(start, j))}
               onBlur={(e) => {
@@ -348,7 +348,7 @@ export function Health() {
                 <Input
                   name="day"
                   dir="ltr"
-                  type={j ? 'text' : 'date'}
+                  calendar={j}
                   defaultValue={displayDate(today, j)}
                   required
                 />
@@ -512,7 +512,7 @@ function Medicine({
             <Input
               name={x}
               required={!i}
-              type={j ? 'text' : 'date'}
+              calendar={j}
               dir="ltr"
               defaultValue={displayDate(i ? (m?.endDate ?? '') : (m?.startDate ?? keyOf(Date.now())), j)}
             />

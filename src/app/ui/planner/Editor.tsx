@@ -216,7 +216,7 @@ function Editor({
             <Input
               dir="ltr"
               name="due"
-              type={j ? 'text' : 'date'}
+              calendar={j}
               value={due}
               onChange={(e) => setDue(e.target.value)}
             />

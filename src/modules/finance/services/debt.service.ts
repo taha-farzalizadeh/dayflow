@@ -119,7 +119,7 @@ export function buildQuote(debt: Debt, insts: Installment[], paid: Map<ID, numbe
     let outstanding = 0;
     let overdueCount = 0;
     const lines: QuoteLine[] = insts.map((inst) => {
-      const paidMinor = paid.get(inst.id) ?? 0;
+      const paidMinor = inst.paidBeforeTracking ? inst.amountMinor : paid.get(inst.id) ?? 0;
       const lateFeeMinor = inst.fixedLate??inst.penaltyMinor??(inst.paidTransactionId?Math.max(0,paidMinor-inst.amountMinor):computeLateFeeMinor(debt.lateFee, inst.amountMinor, inst.dueDate, asOf));
       const owedMinor = effectiveOwedMinor(inst.amountMinor-(inst.discountMinor??0), lateFeeMinor, paidMinor);
       scheduledTotal += inst.amountMinor;
@@ -258,6 +258,7 @@ export function createDebtService(db: DayflowDB): DebtService {
         const afterPaid = await paidMap(debt);
         let fullySettled = true;
         for (const inst of insts) {
+          if (inst.paidBeforeTracking) continue;
           const fee=quote.lines.find(l=>l.installmentId===inst.id)!.lateFeeMinor;
           const owed = effectiveOwedMinor(inst.amountMinor-(inst.discountMinor??0), fee, afterPaid.get(inst.id) ?? 0);
           if (owed > 0) {

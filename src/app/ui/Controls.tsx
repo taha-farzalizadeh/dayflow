@@ -1,3 +1,4 @@
+import { DateField } from './DateField';
 // shadcn/ui New York controls adapted to Dayflow's semantic CSS and native form contracts.
 import { useRef, type ComponentProps } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -26,7 +27,31 @@ export function Button({ className = '', variant, size, ...props }: ButtonProps)
     />
   );
 }
-export function Input(props: ComponentProps<'input'>) {
+export function Input({calendar,...props}: ComponentProps<'input'> & {calendar?:boolean}) {
+  if(calendar !== undefined) return <DateField jalali={calendar} {...props} />;
+  if (props.inputMode === 'decimal' && props.id !== 'qa-amount') {
+    const formatted = (value: unknown) => {
+      if (value == null) return undefined;
+      const raw = String(value).replace(/[,٬]/g, '');
+      const separator = /[۰-۹٠-٩]/.test(raw) ? '٬' : ',';
+      return raw.replace(/^(-?[0-9۰-۹٠-٩]+)/, part =>
+        part.replace(/([0-9۰-۹٠-٩])(?=([0-9۰-۹٠-٩]{3})+$)/g, '$1' + separator));
+    };
+    return <input data-slot="input" {...props} dir="ltr"
+      value={formatted(props.value)} defaultValue={formatted(props.defaultValue)}
+      onChange={e => {
+        const el = e.currentTarget;
+        const tail = el.value.slice(el.selectionStart ?? el.value.length).replace(/[,٬]/g, '').length;
+        const next = formatted(el.value)!;
+        if (el.value !== next) {
+          el.value = next;
+          let pos = next.length;
+          for (let left = tail; left && pos; ) if (!/[,٬]/.test(next[--pos]!)) left--;
+          el.setSelectionRange(pos,pos);
+        }
+        props.onChange?.(e);
+      }} />;
+  }
   return <input data-slot="input" {...props} />;
 }
 export function Textarea(props: ComponentProps<'textarea'>) {

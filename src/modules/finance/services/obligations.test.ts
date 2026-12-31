@@ -17,6 +17,7 @@ async function setup(
   direction: Debt['direction'] = 'i_owe',
   late = 0,
   manual = false,
+  priorCount = 0,
 ) {
   const db = freshDb(),
     f = createFinanceService(db),
@@ -30,6 +31,7 @@ async function setup(
     ...base,
     request: 'unique',
     manualInstallments: manual,
+    priorCount,
     direction,
     type,
     name: type,
@@ -199,4 +201,18 @@ it('separates monthly dues from actual payments', async () => {
   expect(await balance()).toEqual(before);
   await pay('second', 50, 0, 0, today, lines[1]!.installmentId);
   expect((await quote()).lines.map((x) => x.owedMinor)).toEqual([50, 0, 100]);
+});
+
+it('imports eight paid installments without withdrawals and deletes only the loan', async () => {
+  const {api,svc,id,quote,pay,balance,db} = await setup('loan',1500,15,'i_owe',0,true,8);
+  const q = await quote('2026-09-01');
+  expect(q.paidTotalMinor).toBe(800);
+  expect(q.outstandingMinor).toBe(700);
+  expect(q.lines.filter(x=>x.owedMinor).map(x=>x.idx)).toEqual([8,9,10,11,12,13,14]);
+  expect(await balance()).toBe(100*M);
+  await pay('ninth',100,0,0,'2026-09-01');
+  expect((await quote()).outstandingMinor).toBe(600);
+  await api.removeLoan((await svc.debts.get(id))!);
+  expect(await balance()).toBe(100*M-100);
+  expect(await upcomingPayments(db,today,'2028-01-01',{},today)).toEqual([]);
 });

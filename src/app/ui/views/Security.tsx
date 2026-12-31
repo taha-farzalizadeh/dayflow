@@ -528,7 +528,7 @@ export function Controls() {
           </NativeSelect>
         </label>
         <label>
-          {l('Default account', 'حساب پیش‌فرض')}
+          {l('Default card', 'کارت پیش‌فرض')}
           <NativeSelect
             value={data?.options.account ?? ''}
             onChange={(e) => api.setPreference('account', e.target.value)}

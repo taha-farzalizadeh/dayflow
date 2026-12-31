@@ -751,7 +751,7 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
                     {(['from', 'to', 'finished'] as const).map((k) => (
                       <label key={k}>
                         {l(k)}
-                        <Input type={j ? 'text' : 'date'} {...field(k)} />
+                        <Input calendar={j} {...field(k)} />
                       </label>
                     ))}
                     {(['overdue', 'recurring'] as const).map((k) => (

@@ -183,7 +183,7 @@ export function createFinanceService(db: DayflowDB): FinanceService {
       return rwTransaction(db, ['accounts', 'transactions', 'installments'], async () => {
         const inst = await installments.get(input.installmentId);
         if (!inst) throw new DomainError('NOT_FOUND', 'Installment not found');
-        if (inst.paidTransactionId !== null) {
+        if (inst.paidBeforeTracking || inst.paidTransactionId !== null) {
           throw new DomainError('ALREADY_PAID', 'Installment is already paid');
         }
         await requireUsableAccount(input.accountId);

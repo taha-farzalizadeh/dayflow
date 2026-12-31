@@ -53,7 +53,7 @@ export function Dates({
   return (
     <label>
       {label}
-      <Input dir="ltr" name={name} type={j ? 'text' : 'date'} defaultValue={displayDate(value ?? '', j)} />
+      <Input dir="ltr" name={name} calendar={j} defaultValue={displayDate(value ?? '', j)} />
     </label>
   );
 }
