@@ -1,3 +1,4 @@
+import { allocate, type Split } from '../../../../modules/finance/services/split';
 import { addDays } from '../../../../modules/planning/domain/rules';
 import { bankKey, findBank } from '../banks';
 import { readDate } from './model';
@@ -162,6 +163,38 @@ function aliases(a: Source) {
   return names.map(bankKey).filter(Boolean);
 }
 
+// Consume only explicit, named shares at the end. A second unlabelled
+// number must never turn into a receivable.
+const shareAmount = String.raw`\d[\d٬,.٫]*(?:\s+و\s+نیم)?(?:\s*(?:هزار|میلیون|ملیون|میلیارد))?(?:\s*(?:تومن|تومان|ریال)‌?ش?)?`;
+const shareName = String.raw`[\p{L}‌]+(?:\s+[\p{L}‌]+){0,2}?`;
+const trailingShare = new RegExp(
+  String.raw`\s+(?:(${shareAmount})\s+سهم\s+(${shareName})|سهم\s+(${shareName})\s+(${shareAmount}))(?:\s+(?:بود|شد|هست|است))?$`,
+  'u'
+);
+
+function extractShares(text: string) {
+  const people: Split['people'] = [];
+  const seen = new Set<string>();
+  while (true) {
+    const match = trailingShare.exec(text);
+    if (!match) break;
+    const name = (match[2] ?? match[3])!;
+    const amount = (match[1] ?? match[4])!.replace(/(تومن|تومان|ریال)‌?ش$/, '$1');
+    const key = clean(name);
+    if (seen.has(key) || /(?:^| )(?:و|من|خودم|ما|سهم|بود|نبود|نیست|شد|است|هست)(?: |$)/.test(key)) return;
+    const parsed = parsePhrase(name + ' ' + amount);
+    if (!parsed || parsed.title !== name) return;
+    seen.add(key);
+    people.unshift({ name, value: parsed.amount });
+    text = text
+      .slice(0, match.index)
+      .trim()
+      .replace(/\s+(?:و|که)$/, '');
+  }
+  if (/(?:^|\s)سهم(?:\s|$)/.test(text)) return;
+  return { text, people };
+}
+
 // Extract context before parsing money so a date or card suffix isn't read as spending.
 export function describeExpense(raw: string, today: string, sources: readonly Source[], override?: Scale) {
   if (raw.length > 180) return;
@@ -227,7 +260,9 @@ export function describeExpense(raw: string, today: string, sources: readonly So
     text = (text.slice(0, marker.index) + ' ' + tail.slice(length).join(' ')).trim();
     if (/(?:^|\s)(?:کارت|card)\s/i.test(text)) return;
   }
-  const parsed = parsePhrase(text, override);
+  const parts = extractShares(text);
+  if (!parts) return;
+  const parsed = parsePhrase(parts.text, override);
   if (!parsed) return;
   const title = parsed.title
     .replace(/^(?:خریدم|بابت|برای|paid for|bought)\s+/i, '')
@@ -237,5 +272,13 @@ export function describeExpense(raw: string, today: string, sources: readonly So
     )
     .trim();
   if (!title) return;
-  return { ...parsed, title, date, matches };
+  let split: ReturnType<typeof allocate> | undefined;
+  if (parts.people.length) {
+    try {
+      split = allocate(parsed.amount, { mode: 'amount', people: parts.people });
+    } catch {
+      return;
+    }
+  }
+  return { ...parsed, title, date, matches, split };
 }

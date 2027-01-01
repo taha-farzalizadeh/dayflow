@@ -2,6 +2,7 @@ import { uuidv7 } from '../../core/domain/ids';
 import {Loading} from './Primitives';
 import {deviceTimeZone} from '../../core/calendar/timezone';
 import {Picker} from './Picker';
+import { migrateReceipts } from '../../core/db/receipts';
 import { Feedback } from './Feedback';
 import {Gate} from './views/Security';
 import {Health} from './Health';
@@ -124,6 +125,7 @@ export function App(): JSX.Element {
         lastPrefs.current = initial;
         setPrefs(initial);
         setBoot({ phase: 'ready', db, initialPrefs: initial });
+        void migrateReceipts(db).catch(() => console.warn('Receipt migration deferred'));
       } catch (error) {
         if (!cancelled) {
           setBoot({

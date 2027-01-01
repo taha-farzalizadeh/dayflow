@@ -1,3 +1,4 @@
+import { storeReceipts } from '../../../core/db/receipts';
 import type { DayflowDB } from '../../../core/db/database';
 import { rwTransaction } from '../../../core/db/transaction';
 import { sumMinor, assertSafeMinor } from '../../../core/domain/money';
@@ -94,7 +95,7 @@ export function obligations(db: DayflowDB) {
   const debt = createDebtService(db),
     finance = createFinanceService(db);
   const atomic = <T>(fn: () => Promise<T>) =>
-    rwTransaction(db, ['accounts', 'cards', 'transactions', 'installments', 'debts', 'settings'], fn);
+    rwTransaction(db, ['receipts','accounts', 'cards', 'transactions', 'installments', 'debts', 'settings'], fn);
   async function check(accountId: string, currency: string, cardId?: string) {
     const a = await finance.accounts.get(accountId);
     if (!a || a.archivedAt || a.currency !== currency) throw Error('account');
@@ -150,7 +151,7 @@ export function obligations(db: DayflowDB) {
         if (await db.table('settings').get(key)) throw Error('duplicate');
         if (input.accountId) await check(input.accountId, input.currency, cardId);
         const rows = repaymentPlan({ ...base, count: parts.length }, feeMinor ?? 0, parts);
-        const result = await debt.create({ ...base, installments: rows });
+        const result = await debt.create({ ...base, attachments:await storeReceipts(db,base.attachments), installments: rows });
         const id = result.debt.id;
         await debt.debts.update(id, {
           schedule,
@@ -200,7 +201,7 @@ export function obligations(db: DayflowDB) {
       atomic(async () => {
         if (changes.accountId && (changes.accountId !== d.accountId || changes.cardId !== d.cardId))
           await check(changes.accountId, d.currency, changes.cardId);
-        return debt.debts.update(d.id, changes);
+        return debt.debts.update(d.id, {...changes,...(changes.attachments ? {attachments:await storeReceipts(db,changes.attachments)}:{})});
       }),
     schedule: (d: Debt, parts: (Part & { id?: string; penaltyMinor?: number })[], today: string) =>
       atomic(async () => {
@@ -339,7 +340,7 @@ export function obligations(db: DayflowDB) {
             if (first)
               await finance.transactions.update(tx.id, {
                 ...row,
-                attachments: input.receipt ? [input.receipt] : [],
+                attachments: input.receipt ? await storeReceipts(db,[input.receipt]) : [],
               });
             else await finance.transactions.create(row);
             left -= take;

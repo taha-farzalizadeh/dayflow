@@ -20,9 +20,10 @@ import { LockManager } from '../../../core/crypto/lock';
 import { makeLock, unlock, getLockRecord } from '../../../core/crypto/keys';
 import { toBase64 } from '../../../core/crypto/cipher';
 import { rwTransaction } from '../../../core/db/transaction';
-import { exportBackup } from '../../../core/backup/export';
+import {addMonthsKey} from '../../../modules/finance/domain/debt-rules';
+import {receiptUsage,receiptPrefix,oldReceipts,type ReceiptCleanup} from '../../../core/db/receipts';
+import { exportBackupBlob } from '../../../core/backup/export';
 import { importBackup } from '../../../core/backup/import';
-import { parseBackupFile, FORMAT_VERSION } from '../../../core/backup/format';
 import { schemaRegistry } from '../../data';
 
 import { normalizeDigits } from '../../../core/domain/money';
@@ -388,7 +389,7 @@ export function Controls() {
       updatePrefs,
       t,
     } = useApp(),
-    { l, weekday, pref, save, num, date, time } = useCal();
+    { l, weekday, pref, save, num, date, time, today } = useCal();
   const api = new FinanceEnhancedService(db);
   const { data } = useLiveData(
     () =>
@@ -399,21 +400,62 @@ export function Controls() {
       })),
     [db],
   );
+  const [storage,showUsage]=useState<Awaited<ReturnType<typeof receiptUsage>>>();
+  const [months, setMonths] = useState('12');
+  const [plan, setPlan] = useState<ReceiptCleanup>();
+  const period = /^[0-9]{1,3}$/.test(months) ? Number(months) : 0;
+  const cutoff = period ? addMonthsKey(today, -period, { calendar: pref.j ? 'jalali' : 'gregorian' }) : '';
+  const boundary = cutoff && date(new Date(cutoff + 'T12:00:00'));
+  const [remaining,showRemaining]=useState<number>();
+  const [progress,setProgress]=useState<number>();
+  const updateProgress=(done:number,total:number)=>setProgress(Math.round(done*100/total));
   const [bytes, Y] = useState(0),
     [message, M] = useState(''),
     [busy, B] = useState(false),
-    [preview, V] = useState<{ file: File; count: number; at: number }>(),
+    [preview, V] = useState<{ file: File; count: number; at: number; partial:boolean; receipts:number }>(),
     [mode, A] = useState<'merge' | 'replace'>('merge');
   useEffect(() => {
     void (async () => {
+      const usage=await receiptUsage(db);
+      showUsage(usage);
+      const estimate=await navigator.storage?.estimate?.().catch(()=>undefined);
+      if(estimate?.quota && estimate.usage!==undefined)showRemaining(Math.max(0,estimate.quota-estimate.usage));
       let size = 0;
-      for (const name of ['medications', 'notes', 'transactions', 'tasks'])
+      for (const name of ['medications', 'notes', 'transactions', 'tasks','debts'])
         await db.table(name).each((row) => {
-          for (const item of [row.image, ...(row.attachments ?? [])]) if (item) size += new Blob([item]).size;
+          for (const item of [row.image, ...(row.attachments ?? [])]) if (item && !String(item).startsWith(receiptPrefix)) size += new Blob([item]).size;
         });
       Y(size);
     })().catch(() => Y(-1));
   }, [db]);
+  async function cleanByAge(review?: ReceiptCleanup) {
+    if (busy || !cutoff) return;
+    if (review && !await ask(l(
+      `Permanently delete ${num(review.files)} receipt files before ${boundary}? Transactions will stay. Export a full backup first if you may need the files.`,
+      `حذف دائمی ${num(review.files)} فایل رسید پیش از ${boundary}؟ تراکنش‌ها باقی می‌مانند. اگر به فایل‌ها نیاز دارید ابتدا پشتیبان کامل بگیرید.`
+    ))) return;
+    B(true);
+    setProgress(undefined);
+    try {
+      const result = await oldReceipts(db, cutoff, review);
+      if (!review) {
+        setPlan(result);
+        return;
+      }
+      setPlan(undefined);
+      feedback(l(`Deleted ${num(result.files)} receipts`, `${num(result.files)} رسید حذف شد`));
+      showUsage(await receiptUsage(db));
+      const estimate = await navigator.storage?.estimate?.().catch(() => undefined);
+      if (estimate?.quota && estimate.usage !== undefined) showRemaining(Math.max(0, estimate.quota - estimate.usage));
+    } catch (err) {
+      setPlan(undefined);
+      if (err instanceof Error && err.message === 'changed')
+        feedback(l('Receipts changed. Preview again.', 'رسیدها تغییر کرده‌اند. دوباره پیش‌نمایش بگیرید.'), true);
+      else failedFeedback();
+    } finally {
+      B(false);
+    }
+  }
   async function execute(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -423,6 +465,7 @@ export function Controls() {
       file = (form.elements.namedItem('file') as HTMLInputElement | null)?.files?.[0];
     B(true);
     M('');
+    setProgress(undefined);
     try {
       if (!file) {
         if (passphrase.length < 12 || passphrase !== f.get('confirmation')) {
@@ -434,14 +477,14 @@ export function Controls() {
           );
           return;
         }
-        const bytes = await exportBackup(db, { passphrase });
+        const bytes = await exportBackupBlob(db, { passphrase,omitReceipts:f.has('omitReceipts'),progress:updateProgress });
         const a = document.createElement('a'),
-          url = URL.createObjectURL(new Blob([bytes.slice().buffer]));
+          url = URL.createObjectURL(bytes);
         a.href = url;
-        a.download = 'Dayflow-' + new Date().toISOString().slice(0, 10) + '.dayflow';
+        a.download = (f.has('omitReceipts')?'Dayflow-no-receipts-':'Dayflow-') + new Date().toISOString().slice(0, 10) + '.dayflow';
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        await db.table('secure').put({ key: 'lastBackup', at: Date.now(), size: bytes.length });
+        await db.table('secure').put({ key: 'lastBackup', at: Date.now(), size: bytes.size, partial:f.has("omitReceipts") });
         form.reset();
         feedback(l('Backup created', 'نسخه پشتیبان ساخته شد'));
         M(
@@ -452,21 +495,11 @@ export function Controls() {
         );
         return;
       }
-      const source = new Uint8Array(await file.arrayBuffer()),
-        { header } = parseBackupFile(source);
-      if (
-        !header.counts ||
-        header.encrypted !== Boolean(source[8]) ||
-        header.formatVersion !== FORMAT_VERSION ||
-        !Number.isFinite(header.exportedAt) ||
-        (header.kdf && (!Number.isSafeInteger(header.kdf.iterations) || header.kdf.iterations > 3000000))
-      )
-        throw Error();
-      const options = { registry: schemaRegistry, passphrase, mode };
+      const options = { registry: schemaRegistry, passphrase, mode,progress:updateProgress,blobSafetyCopy:true };
       if (!preview) {
-        const result = await importBackup(db, source, { ...options, preview: true });
+        const result = await importBackup(db, file, { ...options, preview: true });
         feedback(l('Backup verified', 'نسخه پشتیبان بررسی شد'));
-        V({ file, count: Object.values(result.counts).reduce((a, b) => a + b, 0), at: header.exportedAt });
+        V({ file, count: Object.values(result.counts).reduce((a, b) => a + b, 0), at: result.exportedAt!, partial:!!result.omittedReceipts,receipts:result.receiptCount??0 });
         return;
       }
       if (
@@ -474,14 +507,14 @@ export function Controls() {
         !await ask(
           mode === 'replace'
             ? l(
-                'Replace existing tables? This cannot be undone.',
-                'داده‌های فعلی جایگزین شوند؟ بازگشت ممکن نیست.',
+                preview.partial ? 'This backup excludes receipts. Replace your data and remove local receipts?' : 'Replace existing tables? This cannot be undone.',
+                preview.partial ? 'این نسخه بدون رسید است. داده‌ها جایگزین و رسیدهای محلی حذف شوند؟' : 'داده‌های فعلی جایگزین شوند؟ بازگشت ممکن نیست.',
               )
             : l('Merge and overwrite older matching records?', 'ادغام شود و رکوردهای قدیمی‌تر جایگزین شوند؟'),
         )
       )
         return;
-      await importBackup(db, source, options);
+      await importBackup(db, file, options);
       form.reset();
       reloadAfterSuccess();
     } catch {
@@ -497,7 +530,7 @@ export function Controls() {
       B(false);
     }
   }
-  const size = (n: number) => num(n) + ' ' + l('bytes', 'بایت');
+  const size = (n: number) => n<1024 ? num(n)+' '+l('bytes','بایت') : n<1048576 ? num(Math.ceil(n/1024))+' '+l('KB','کیلوبایت') : num(Math.ceil(n/1048576))+' '+l('MB','مگابایت');
   return (
     <>
       <Card className="safe col">
@@ -563,7 +596,7 @@ export function Controls() {
         </small>
         <p>
           {l('Last export', 'آخرین خروجی')} ·{' '}
-          {data?.last ? date(data.last.at) + ' ' + time(data.last.at) + ' · ' + size(data.last.size) : '—'}
+          {data?.last ? date(data.last.at) + ' ' + time(data.last.at) + ' · ' + size(data.last.size) + (data.last.partial ? l(' · without receipts',' · بدون رسید') : '') : '—'}
         </p>
         <form className="col" onSubmit={execute}>
           <label>
@@ -574,6 +607,10 @@ export function Controls() {
             {l('Confirm password', 'تکرار رمز پشتیبان')}
             <Input type="password" name="confirmation" required autoComplete="new-password" />
           </label>
+          <label><Input type="checkbox" name="omitReceipts"/>
+            {l('Smaller backup without financial receipts','پشتیبان سبک بدون رسیدهای مالی')}
+          </label>
+          <small>{l('Replacing data from a smaller backup also removes local receipts.','بازیابی به روش جایگزینی از نسخه سبک، رسیدهای محلی را هم حذف می‌کند.')}</small>
           <Button className="btn btn-primary" disabled={busy}>
             {l('Export encrypted backup', 'ذخیره پشتیبان رمزگذاری‌شده')}
           </Button>
@@ -590,7 +627,7 @@ export function Controls() {
               <>
                 <p>
                   {date(preview.at)} · {size(preview.file.size)} · {num(preview.count)}{' '}
-                  {l('records', 'رکورد')} · v{FORMAT_VERSION}
+                  {l('records', 'رکورد')} · {preview.partial ? l('No receipts included','بدون رسید') : num(preview.receipts)+' '+l('receipt files','فایل رسید')}
                 </p>
                 <NativeSelect value={mode} onChange={(e) => A(e.target.value as typeof mode)}>
                   <option value="merge">
@@ -608,7 +645,7 @@ export function Controls() {
             </Button>
           </form>
         </details>
-        {busy && <progress />}
+        {busy && <progress max={100} value={progress} />}
         <p role="status">{message}</p>
       </Card>
       </> : <Card className="safe col">
@@ -620,8 +657,45 @@ export function Controls() {
           <b>IndexedDB · {db.isOpen() ? l('Open', 'فعال') : l('Closed', 'بسته')}</b>
         </header>
         <p>
-          {l('Stored images and attachments', 'تصاویر و پیوست‌ها')} · {bytes < 0 ? '—' : size(bytes)}
+          {l('Stored images and attachments', 'تصاویر و پیوست‌ها')} · {bytes < 0 || !storage ? '—' : size(bytes+storage.bytes)}
         </p>
+        {storage && <p>{l('Financial receipts','رسیدهای مالی')} · {num(storage.count)} · {size(storage.bytes)}</p>}
+        {remaining!==undefined && remaining<100*1024*1024 && <p role="alert">
+          {l('Low browser storage. Export a backup before adding more receipts.','فضای مرورگر کم است. پیش از افزودن رسیدهای بیشتر پشتیبان بگیرید.')}
+        </p>}
+        <details className="receipt-cleanup">
+          <summary>{l('Clean up older receipts', 'پاک‌سازی رسیدهای قدیمی')}</summary>
+          <div className="col">
+            <label>
+              {l('Older than (months)', 'قدیمی‌تر از چند ماه؟')}
+              <Input inputMode="numeric" dir="ltr" disabled={busy} maxLength={3}
+                value={months} onChange={e => {
+                  const value = e.target.value.replace(/[۰-۹٠-٩]/g,d=>normalizeDigits(d));
+                  if (/^\d{0,3}$/.test(value)) { setMonths(value); setPlan(undefined); }
+                }}/>
+            </label>
+            <small>{cutoff ? l(`Transaction dates before ${boundary}`, `تراکنش‌های پیش از ${boundary}`) :
+              l('Enter a positive number of months.', 'تعداد ماه را بیشتر از صفر وارد کنید.')}</small>
+            <small>{l('Keeps transactions, balances, contract files and receipts shared with newer records or schedules.',
+              'تراکنش‌ها، موجودی، مدارک قرارداد و رسیدهای مشترک با تراکنش‌های جدیدتر یا برنامه‌های تکراری حفظ می‌شوند.')}</small>
+            {plan && plan.cutoff === cutoff ? <>
+              <p role="status">{plan.files ? l(
+                `${num(plan.files)} files across ${num(plan.records)} transactions · ${size(plan.bytes)}`,
+                `${num(plan.files)} فایل در ${num(plan.records)} تراکنش · ${size(plan.bytes)}`
+              ) : l('No eligible receipts.', 'رسیدی برای حذف پیدا نشد.')}</p>
+              {!!plan.files && <Button className="btn btn-danger" disabled={busy} onClick={() => cleanByAge(plan)}>
+                {l('Delete older receipts', 'حذف رسیدهای قدیمی')}
+              </Button>}
+            </> : <Button variant="secondary" disabled={busy || !cutoff} onClick={() => cleanByAge()}>
+              {l('Preview cleanup', 'پیش‌نمایش پاک‌سازی')}
+            </Button>}
+          </div>
+        </details>
+        {!!storage?.reclaimable && <Button disabled={busy} onClick={async()=>{
+          if(!await ask(l('Delete only files no longer linked to any record?','فقط فایل‌های بدون پیوند به رکوردها حذف شوند؟')))return;
+          B(true);
+          try {showUsage(await receiptUsage(db,true));savedFeedback()}catch{failedFeedback()}finally{B(false)}
+        }}>{l('Remove unused receipts','حذف رسیدهای بدون استفاده')} · {size(storage.reclaimable)}</Button>}
         <small>
           {l(
             'On this device only. No backend, analytics, external AI or automatic cloud sync.',

@@ -83,7 +83,7 @@ export function addMonthsKey(
     const j = toJalaali(base.getFullYear(), base.getMonth() + 1, base.getDate());
     const total = j.jm - 1 + monthsAhead;
     const jy = j.jy + Math.floor(total / 12);
-    const jm = (total % 12) + 1;
+    const jm = ((total % 12) + 12) % 12 + 1;
     const day = opts.dayOverride ?? j.jd;
     const jd = Math.min(day, jalaaliMonthLength(jy, jm));
     const g = toGregorian(jy, jm, jd);

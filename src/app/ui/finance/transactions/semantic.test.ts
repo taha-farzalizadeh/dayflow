@@ -73,3 +73,40 @@ it('never picks an arbitrary card or date', () => {
   expect(describe('۱۴۰۴/۱۲/۳۰ پیتزا ۲۰۰')).toBeUndefined();
   expect(describe('پیتزا ۲۰۰')?.matches).toBeUndefined();
 });
+
+it('previews a split without losing the purchase date, card, title or total', () => {
+  const input = 'دیروز با کارت ملت ۶۰۰ تومن پیتزا خریدم ۲۰۰ تومنش سهم علی بود';
+  const result = describe(input)!;
+  expect(result).toMatchObject({
+    amount: 6000000,
+    title: 'پیتزا',
+    date: '2025-03-20',
+    matches: ['1'],
+    split: { own: 4000000, shares: [{ name: 'علی', amountMinor: 2000000 }] },
+  });
+  expect(suggestCategory(result.title, categories, [])?.id).toBe('Food');
+});
+it('supports several people and both orders of the amount and name', () => {
+  expect(describe('۶۰۰ تومن پیتزا، سهم علی ۲۰۰ هزار تومان و ۱۵۰ تومنش سهم سارا بود')?.split).toEqual({
+    own: 2500000,
+    shares: [
+      { name: 'علی', amountMinor: 2000000 },
+      { name: 'سارا', amountMinor: 1500000 },
+    ],
+  });
+  expect(describe('۲ میلیون خرید خونه که ۲ میلیون تومانش سهم علی رضا بود')?.split).toEqual({
+    own: 0,
+    shares: [{ name: 'علی رضا', amountMinor: 20000000 }],
+  });
+});
+it.each([
+  '۷۰۰ تومنش سهم علی بود',
+  '۲۰۰ تومن سهم علی و سارا',
+  'سهم علی',
+  'سهم من ۲۰۰ تومن',
+  'سهم علی ۲۰۰ و سهم علی ۱۰۰',
+  '۲۰۰ تومنش سهم بود',
+  '۲۰۰ تومنش سهم علی نبود',
+])('rejects unclear or invalid split: %s', (part) => {
+  expect(describe('۶۰۰ تومن پیتزا خریدم ' + part)).toBeUndefined();
+});

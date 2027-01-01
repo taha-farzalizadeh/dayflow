@@ -1,3 +1,4 @@
+import { ReceiptLink } from '../Receipt';
 import { feedback } from '../../Feedback';
 import {ask} from '../../Confirm';
 import { Button, Dialog } from '../../Controls';
@@ -139,20 +140,9 @@ function Detail({
             ),
         )}
       </dl>
-      {t.attachments?.map((url, i) =>
-        /^data:(image\/(png|webp|jpeg)|application\/pdf);base64,/.test(url) ? (
-          <a
-            className="btn btn-ghost"
-            key={i}
-            href={url}
-            download={'receipt-' + (i + 1) + '.' + url.split(';')[0]!.split('/')[1]}
-          >
-            {l('download')} {i + 1}
-          </a>
-        ) : (
-          <p key={i}>{url}</p>
-        ),
-      )}
+      {t.attachments?.map((url, i) => (
+        <ReceiptLink key={i} value={url}>{l('download')} {i+1}</ReceiptLink>
+      ))}
       {t.kind === 'expense' && related.some((r) => r.refundOfTransactionId === t.id) && (
         <p>{l('reverseRefunds')}</p>
       )}

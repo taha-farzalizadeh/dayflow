@@ -7,7 +7,7 @@ export type Split = {
 };
 
 // Percentage values are basis points. Assign any indivisible remainder to the payer.
-export function allocate(total: number, { mode, people }: Split) {
+export function allocate(total: number, { mode, people }: Pick<Split, 'mode' | 'people'>) {
   assertSafeMinor(total);
   if (total <= 0 || !people.length) throw Error('invalidExpense');
   const divisor = BigInt(people.length + 1);

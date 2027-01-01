@@ -143,6 +143,7 @@ const labels = {
   description: ['Description', 'توضیحات'],
   tags: ['Tags (comma separated)', 'برچسب‌ها (با ویرگول)'],
   attachment: ['Receipt · image or PDF, up to 2 MB', 'رسید · عکس یا PDF تا ۲ مگابایت'],
+  storageFull: ['Storage full. Free space or try without the receipt.', 'فضای ذخیره‌سازی پر است. فضا آزاد کنید یا بدون رسید دوباره تلاش کنید.'],
   fileError: ['Choose an image or PDF under 2 MB.', 'عکس یا PDF زیر ۲ مگابایت انتخاب کنید.'],
   details: ['Transaction details', 'جزئیات تراکنش'],
   advanced: ['More options', 'گزینه‌های بیشتر'],

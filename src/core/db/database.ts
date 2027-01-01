@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { CURRENT_SCHEMA_VERSION, upgradeV1ToV2, V1_STORES, V2_STORES, V3_STORES } from './migrations';
+import { CURRENT_SCHEMA_VERSION, upgradeV1ToV2, V1_STORES, V2_STORES, V3_STORES, V4_STORES } from './migrations';
 import { uuidv7 } from '../domain/ids';
 
 /**
@@ -17,6 +17,7 @@ export class DayflowDB extends Dexie {
     this.version(2).stores(V2_STORES).upgrade(upgradeV1ToV2);
     this.version(3).stores(V3_STORES); // additive: new reminderStates table
 
+    this.version(4).stores(V4_STORES);
     this.on('ready', async () => {
       const meta = this.table<{ key: string; value: unknown }, string>('meta');
       await meta.put({ key: 'schemaVersion', value: CURRENT_SCHEMA_VERSION });

@@ -1,3 +1,5 @@
+import { unpack, decodeFiles, type Progress, type Descriptor } from './receiptFile';
+import { owners, attachmentList, receiptPrefix, inlineReceipt, storeReceipts } from '../db/receipts';
 import type { DayflowDB } from '../db/database';
 import { DATA_TABLES, SECURE_TABLE } from '../db/tableNames';
 import { rwTransaction } from '../db/transaction';
@@ -8,18 +10,18 @@ import { isNewer } from '../sync/meta';
 import type { SyncMeta } from '../domain/types';
 import type { RowValidator } from '../db/repository';
 import { migratePayload, parseBackupFile, type BackupPayload } from './format';
-import { exportBackup } from './export';
+import { exportBackup, exportBackupBlob } from './export';
 
 /** Structural validators (Zod schemas satisfy this) — no deep generics. */
 export type SchemaRegistry = Record<string, RowValidator>;
 
-type RowParseResult =
-  | { success: true; data: unknown }
-  | { success: false; error: { issues: unknown } };
+type RowParseResult = { success: true; data: unknown } | { success: false; error: { issues: unknown } };
 
 export interface ImportOptions {
   mode: 'replace' | 'merge';
   preview?: boolean;
+  progress?: Progress;
+  blobSafetyCopy?: boolean;
   registry: SchemaRegistry;
   passphrase?: string;
   key?: CryptoKey;
@@ -30,6 +32,10 @@ export interface ImportResult {
   counts: Record<string, number>;
   /** On replace: a plaintext backup of the pre-import state (safety net). */
   safetyBackup?: Uint8Array;
+  safetyFile?: Blob;
+  omittedReceipts?: boolean;
+  receiptCount?: number;
+  exportedAt?: number;
 }
 
 const decoder = new TextDecoder();
@@ -41,14 +47,25 @@ const decoder = new TextDecoder();
  */
 export async function importBackup(
   db: DayflowDB,
-  bytes: Uint8Array,
-  options: ImportOptions,
+  input: Uint8Array | Blob,
+  options: ImportOptions
 ): Promise<ImportResult> {
+  const { body: bytes, tail } = await unpack(
+    input instanceof Blob ? input : new Blob([input.slice().buffer])
+  );
   const { header, payload } = parseBackupFile(bytes);
 
+  if (
+    !header.counts ||
+    header.encrypted !== Boolean(bytes[8]) ||
+    !Number.isFinite(header.exportedAt) ||
+    (header.kdf && (!Number.isSafeInteger(header.kdf.iterations) || header.kdf.iterations > 3000000))
+  ) {
+    throw new DomainError('BACKUP_FORMAT', 'Invalid backup header');
+  }
   let plaintext = payload;
+  let key: CryptoKey | undefined;
   if (header.encrypted) {
-    let key: CryptoKey;
     if (options.key) {
       key = options.key;
     } else if (options.passphrase && header.kdf) {
@@ -83,16 +100,16 @@ export async function importBackup(
     if (!Array.isArray(rows)) {
       throw new DomainError('BACKUP_FORMAT', `Table "${name}" is not an array`);
     }
-    const ids=new Set<string>();
+    const ids = new Set<string>();
     const validRows: unknown[] = [];
     for (let i = 0; i < rows.length; i++) {
       const result = schema.safeParse(rows[i]) as RowParseResult;
       if (!result.success) {
         throw new DomainError('BACKUP_FORMAT', `Invalid row ${name}[${i}]`, result.error.issues);
       }
-      const item=result.data as {id?:string;key?:string};
-      const id=(name==='meta'||name==='settings'?item.key:item.id)!;
-      if(ids.has(id))throw new DomainError('BACKUP_FORMAT','Duplicate record');
+      const item = result.data as { id?: string; key?: string };
+      const id = (name === 'meta' || name === 'settings' ? item.key : item.id)!;
+      if (ids.has(id)) throw new DomainError('BACKUP_FORMAT', 'Duplicate record');
       ids.add(id);
       validRows.push(result.data);
     }
@@ -100,15 +117,42 @@ export async function importBackup(
     counts[name] = validRows.length;
   }
 
-  if(options.preview) return {mode:options.mode,counts};
-  const safetyBackup = options.mode === 'replace' ? await exportBackup(db) : undefined;
+  const refs = new Set<string>();
+  for (const name of owners)
+    for (const row of migrated.tables[name] ?? []) {
+      for (const ref of attachmentList(name, row) ?? []) if (ref.startsWith(receiptPrefix)) refs.add(ref);
+    }
+  const descriptors = (migrated as BackupPayload & { receipts?: Descriptor[] }).receipts ?? [];
+  const files = await decodeFiles(tail, descriptors, refs, !!options.preview, key, options.progress);
+  const omittedReceipts =
+    (migrated as BackupPayload & { omittedReceipts?: boolean }).omittedReceipts === true;
+  const info = {
+    mode: options.mode,
+    counts,
+    omittedReceipts,
+    receiptCount: descriptors.length,
+    exportedAt: header.exportedAt,
+  };
+  if (options.preview) return info;
+  const safetyFile =
+    options.mode === 'replace' && options.blobSafetyCopy ? await exportBackupBlob(db) : undefined;
+  const safetyBackup =
+    options.mode === 'replace' && !options.blobSafetyCopy ? await exportBackup(db) : undefined;
 
-  const tableNames = validTables.map((t) => t.name);
+  const tableNames = [...validTables.map((t) => t.name), 'receipts'];
   // Pre-typed scope: inferring R from a large inline async body at the call
   // site drags Dexie's polymorphic-this transaction types into resolution
   // (TXWithTables<this> → TS2589). A typed const keeps the call shallow.
   const commit = async (): Promise<void> => {
+    if (options.mode === 'replace' && owners.every((name) => tableNames.includes(name)))
+      await db.table('receipts').clear();
+    for (const file of files) await db.table('receipts').put(file);
     for (const { name, rows } of validTables) {
+      if (owners.some((n) => n === name))
+        for (const row of rows) {
+          const list = attachmentList(name, row);
+          if (list?.length) list.splice(0, list.length, ...(await storeReceipts(db, list))!);
+        }
       const table = db.table(name);
       const keyPath = table.schema.primKey.keyPath as string;
       if (options.mode === 'replace') {
@@ -121,7 +165,28 @@ export async function importBackup(
             | Record<string, unknown>
             | undefined;
           const incomingMeta = record as unknown as SyncMeta;
+          // A full backup may follow a receipt-free restore of the same revision.
+          // Reconnect missing files without overwriting newer local edits.
+          if (existing && !omittedReceipts && existing.rev === record.rev &&
+              existing.updatedAt === record.updatedAt && owners.some(n => n === name)) {
+            const current=attachmentList(name,existing);
+            const incoming=attachmentList(name,row);
+            if (current && !current.length && incoming?.length) {
+              current.push(...incoming);
+              await table.put(existing);
+            }
+          }
           if (!existing || isNewer(incomingMeta, existing as unknown as SyncMeta)) {
+            if (omittedReceipts && existing && owners.some((n) => n === name)) {
+              const prior = attachmentList(name, existing)?.filter(
+                (f) => f.startsWith(receiptPrefix) || inlineReceipt.test(f)
+              );
+              if (prior?.length) {
+                const current = attachmentList(name, row);
+                if (current) current.push(...prior);
+                else if (name !== 'settings') record.attachments = prior;
+              }
+            }
             await table.put(row);
           }
         }
@@ -130,7 +195,7 @@ export async function importBackup(
   };
   await rwTransaction<void>(db, tableNames, commit);
 
-  return { mode: options.mode, counts, safetyBackup };
+  return { ...info, safetyBackup, safetyFile };
 }
 
 /** Tables that must never leave the device via backup. */

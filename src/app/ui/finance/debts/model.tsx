@@ -20,7 +20,7 @@ import {
 } from '../../../../modules/finance';
 import { sumMinor, parseDisplayAmount, normalizeDigits } from '../../../../core/domain/money';
 import { decimal, readDate, displayDate } from '../transactions/model';
-import { encode } from '../transactions/EntryForm';
+import { encode, ReceiptInput, ReceiptLink } from '../Receipt';
 export type C = Debt['currency'];
 export const sum = sumMinor;
 export type Line = QuoteLine & { part: Installment };
@@ -281,7 +281,9 @@ export function Editor({
       feedback(l('Could not save changes', 'تغییرات ثبت نشد'), true);
       const k = err instanceof Error ? err.message : '';
       fail(
-        k === 'latest'
+        err instanceof Error && err.name === 'QuotaExceededError'
+          ? l('Storage full. Free space or try without the receipt.', 'فضای ذخیره‌سازی پر است. فضا آزاد کنید یا بدون رسید دوباره تلاش کنید.')
+          : k === 'latest'
           ? l('Reverse the newest payment first.', 'ابتدا آخرین پرداخت را برگردانید.')
           : k === 'changed'
             ? l('Data changed. Reopen to review the balance.', 'داده‌ها تغییر کرده‌اند. دوباره باز کنید.')
@@ -322,27 +324,18 @@ export function Editor({
   );
 }
 export function Receipt({ u }: { u: Tools }) {
-  return (
-    <label>
-      {u.l('Attachment · up to 2 MB', 'پیوست · تا ۲ مگابایت')}
-      <Input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf" />
-    </label>
-  );
+  return <ReceiptInput label={u.l('Attachment · up to 2 MB','پیوست · تا ۲ مگابایت')}/>;
 }
 export async function attachment(f: FormData) {
   const file = f.get('receipt');
-  return file instanceof File && file.size ? encode(file) : undefined;
+  return file instanceof File && file.size ? encode(file,f.has('compactReceipt')) : undefined;
 }
 export function Files({ u, files }: { u: Tools; files?: string[] }) {
   return (
     <>
-      {files?.map((s, i) =>
-        /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(s) ? (
-          <a key={i} href={s} download={'dayflow-' + i + '.' + s.split('/')[1]!.split(';')[0]}>
-            {u.l('Download attachment', 'دریافت پیوست')} {u.num(i + 1)}
-          </a>
-        ) : null,
-      )}
+      {files?.map((s,i)=>(
+        <ReceiptLink key={i} value={s}>{u.l('Download attachment','دریافت پیوست')} {u.num(i+1)}</ReceiptLink>
+      ))}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { addMonthsKey } from '../domain/debt-rules';
 import { describe, it, expect } from 'vitest';
 import { freshDb, accountInput } from '../../../test/factories';
 import { accountBalance } from '../queries/balances';
@@ -215,4 +216,9 @@ it('imports eight paid installments without withdrawals and deletes only the loa
   await api.removeLoan((await svc.debts.get(id))!);
   expect(await balance()).toBe(100*M-100);
   expect(await upcomingPayments(db,today,'2028-01-01',{},today)).toEqual([]);
+});
+
+it('clamps past month boundaries in both calendars', () => {
+  expect(addMonthsKey('2025-03-31', -1)).toBe('2025-02-28');
+  expect(addMonthsKey('2025-03-21', -1, { calendar: 'jalali' })).toBe('2025-02-19');
 });

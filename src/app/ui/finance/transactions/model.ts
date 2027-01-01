@@ -134,6 +134,7 @@ export function readDate(value: string, j: boolean) {
 }
 export function problem(error: unknown, l: ReturnType<typeof useLabels>) {
   if (error instanceof Error) {
+    if (error.name === 'QuotaExceededError') return l('storageFull');
     if ('code' in error) {
       if (error.code === 'INVALID_REFUND') return l('overRefund');
       if (['INVALID_AMOUNT', 'UNSAFE_MONEY'].includes(String(error.code))) return l('invalidExpense');

@@ -1,3 +1,4 @@
+import {ReceiptInput,encode} from '../Receipt';
 import { ask } from '../../Confirm';
 import { describeExpense, suggestCategory, type Scale } from './semantic';
 import { feedback } from '../../Feedback';
@@ -32,19 +33,6 @@ function groupNumber(value: string) {
 function localTime(n: number) {
   const d = new Date(n);
   return [d.getHours(), d.getMinutes()].map((x) => String(x).padStart(2, '0')).join(':');
-}
-export async function encode(file: File) {
-  if (
-    file.size > 2 * 1024 * 1024 ||
-    !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)
-  )
-    throw Error('fileError');
-  return new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(Error('fileError'));
-    r.readAsDataURL(file);
-  });
 }
 export function EntryForm({
   data,
@@ -217,6 +205,14 @@ export function EntryForm({
       setDate(parsed.date);
       refreshDate((v) => v + 1);
     }
+    if (parsed.split) {
+      setRepeat(false);
+      toggleSharing(true);
+      changeMode('amount');
+      setPeople(parsed.split.shares.map(({ name, amountMinor }) => ({ name, value: show(amountMinor) })));
+    } else if (applied && sharing) {
+      toggleSharing(false);
+    }
     setAmount(show(parsed.amount));
     setCategory(suggested?.id ?? '');
     setPayee(parsed.title);
@@ -324,7 +320,7 @@ export function EntryForm({
           .filter(Boolean),
         payee: val('title') || undefined,
         note: val('note') || undefined,
-        attachments: file instanceof File && file.size ? [...files, await encode(file)] : files,
+        attachments: file instanceof File && file.size ? [...files, await encode(file,form.has('compactReceipt'))] : files,
         ...(transfer
           ? { destination: dest, fee: parse(charge) }
           : { categoryId: category || undefined, cardId: card || undefined }),
@@ -344,8 +340,12 @@ export function EntryForm({
         if (repeat) rows.push([l('repeat'), l(freq)]);
         if (split) {
           const allocation = allocate(n, split);
-          rows.push([text('Your share', 'سهم شما'), digits(show(allocation.own))]);
-          for (const share of allocation.shares) rows.push([share.name, digits(show(share.amountMinor))]);
+          rows.push([text('Your share', 'سهم شما'), digits(show(allocation.own)) + ' ' + unit(currency)]);
+          for (const share of allocation.shares)
+            rows.push([
+              text('Due from ', 'طلب از ') + share.name,
+              digits(show(share.amountMinor)) + ' ' + unit(currency),
+            ]);
         }
         if (
           !(await ask(text('Review expense', 'بررسی هزینه'), false, {
@@ -586,6 +586,26 @@ export function EntryForm({
                       </>
                     )}
                   </small>
+                  {parsed.split && (
+                    <dl className="phrase-shares">
+                      <div>
+                        <dt>{text('Your share', 'سهم شما')}</dt>
+                        <dd>
+                          {digits(show(parsed.split.own))} {unit(currency)}
+                        </dd>
+                      </div>
+                      {parsed.split.shares.map((share) => (
+                        <div key={share.name}>
+                          <dt>
+                            {text('Due from', 'طلب از')} <bdi>{share.name}</bdi>
+                          </dt>
+                          <dd>
+                            {digits(show(share.amountMinor))} {unit(currency)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                   {needsChoice && (
                     <label>
                       {candidates.length
@@ -624,10 +644,15 @@ export function EntryForm({
                 </>
               ) : (
                 <small>
-                  {text(
-                    'Use one amount and a title, e.g. 2 million groceries. Defaults to Toman.',
-                    'یک مبلغ و عنوان بنویسید، مثل «۲ میلیون خرید خونه». پیش‌فرض تومان است.'
-                  )}
+                  {phrase.includes('سهم')
+                    ? text(
+                        'Use a name and amount for each share. Shares cannot exceed the total.',
+                        'برای هر سهم نام و مبلغ بنویسید، مثل «۲۰۰ تومنش سهم علی بود». مجموع سهم‌ها نباید از کل بیشتر باشد.'
+                      )
+                    : text(
+                        'Use one amount and a title, e.g. 2 million groceries. Defaults to Toman.',
+                        'یک مبلغ و عنوان بنویسید، مثل «۲ میلیون خرید خونه». پیش‌فرض تومان است.'
+                      )}
                 </small>
               )}
             </>
@@ -927,10 +952,7 @@ export function EntryForm({
             />
           </label>
         </div>
-        <label>
-          {l('attachment')}
-          <Input type="file" name="receipt" accept="image/png,image/jpeg,image/webp,application/pdf" />
-        </label>
+        <ReceiptInput label={l('attachment')}/>
         {files.map((_, i) => (
           <Button key={i} type="button" onClick={() => setFiles(files.filter((_, k) => k !== i))}>
             {l('remove')} · {i + 1}

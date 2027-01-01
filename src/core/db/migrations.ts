@@ -43,7 +43,8 @@ export const V3_STORES: Record<string, string> = {
   reminderStates: 'id, medicationId, [medicationId+occurrenceKey], status, snoozedUntil',
 };
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const V4_STORES = { ...V3_STORES, receipts: 'id, size' };
+export const CURRENT_SCHEMA_VERSION = 4;
 
 /**
  * v1 → v2 data migration: backfill `tags` on rows written before the field

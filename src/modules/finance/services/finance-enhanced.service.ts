@@ -1,3 +1,4 @@
+import {storeReceipts} from '../../../core/db/receipts';
 import { currentZonedDateKey, deviceTimeZone } from '../../../core/calendar/timezone';
 import type { DayflowDB } from '../../../core/db/database';
 import { rwTransaction } from '../../../core/db/transaction';
@@ -419,7 +420,10 @@ export class FinanceEnhancedService {
 
     
 
-    await this.transactionRepo.put(transaction);
+    await rwTransaction(this.db, ['transactions','receipts'], async () => {
+      transaction.attachments = await storeReceipts(this.db,transaction.attachments);
+      await this.transactionRepo.put(transaction);
+    });
     return transaction;
   }
 
@@ -555,7 +559,10 @@ export class FinanceEnhancedService {
       ...stampUpdate(existing),
     };
 
-    await this.transactionRepo.put(updated);
+    await rwTransaction(this.db, ['transactions','receipts'], async () => {
+      updated.attachments = await storeReceipts(this.db,updated.attachments);
+      await this.transactionRepo.put(updated);
+    });
     return updated;
   }
 

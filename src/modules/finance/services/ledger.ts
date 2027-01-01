@@ -1,3 +1,4 @@
+import { storeReceipts } from '../../../core/db/receipts';
 import { obligations } from './obligations';
 import { allocate, type Split } from './split';
 import type { DayflowDB } from '../../../core/db/database';
@@ -55,7 +56,7 @@ export function ledger(db: DayflowDB) {
     tx = api.transactions,
     cats = api.categories;
   const settings = db.table<{ key: string; value: Schedule }, string>('settings');
-  const tables = ['accounts', 'transactions', 'categories', 'cards', 'settings', 'installments'];
+  const tables = ['receipts', 'accounts', 'transactions', 'categories', 'cards', 'settings', 'installments'];
   const key = (id: string) => 'finance.plan.' + id;
   async function usable(id: string) {
     const a = await api.accounts.get(id);
@@ -104,7 +105,7 @@ export function ledger(db: DayflowDB) {
       note: e.note,
       payee: e.payee,
       tags: e.tags,
-      attachments: e.attachments,
+      attachments: await storeReceipts(db,e.attachments),
     };
     if (e.kind === 'transfer') {
       const b = await usable(e.destination!);
@@ -247,7 +248,7 @@ export function ledger(db: DayflowDB) {
           occurredAt,
           note: e.note,
           tags: e.tags,
-          attachments: !own && !i ? e.attachments : undefined,
+          attachments: !own && !i ? await storeReceipts(db,e.attachments) : undefined,
         }
       );
     }
@@ -317,7 +318,7 @@ export function ledger(db: DayflowDB) {
           key: key(id),
           value: {
             id,
-            entry,
+            entry: {...entry,attachments:await storeReceipts(db,entry.attachments)},
             rule: recurrenceSchema.parse(rule),
             paused: old?.value.paused ?? false,
             posted: old?.value.posted ?? [],

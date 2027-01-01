@@ -344,3 +344,19 @@ dialog.tx-modal::backdrop {
 /* Keep the draft mounted while choosing an interpretation. */
 .tx .express .phrase-entry[data-open=true] ~ :not(footer),
 .tx .express:has(.phrase-entry[data-open=true]) footer button[type=submit] {display:none}
+
+.phrase-shares {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--primary-soft);
+  border-radius: 14px;
+}
+.phrase-shares > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 6px;
+  font-size: 13px;
+}
+.phrase-shares > div:first-child { color: var(--primary); font-weight: 650; }
+.phrase-shares dd { margin: 0; text-align: end; }

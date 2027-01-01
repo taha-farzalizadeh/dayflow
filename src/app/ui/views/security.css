@@ -68,3 +68,12 @@
     grid-column: 1/-1;
   }
 }
+
+.receipt-cleanup > .col {
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--background);
+}
+.receipt-cleanup small { line-height: 1.7; }
+.receipt-cleanup [role="status"] { font-weight: 600; }
