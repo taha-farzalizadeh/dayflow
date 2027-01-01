@@ -1,5 +1,5 @@
 import { ask } from '../../Confirm';
-import { parsePhrase, suggestCategory, type Scale } from './semantic';
+import { describeExpense, suggestCategory, type Scale } from './semantic';
 import { feedback } from '../../Feedback';
 import { allocate, type Split } from '../../../../modules/finance/services/split';
 import { Button, Input, NativeSelect, Textarea } from '../../Controls';
@@ -116,6 +116,8 @@ export function EntryForm({
   const [amount, setAmount] = useState(() =>
     seed ? groupNumber(decimal(Math.abs(seed.amountMinor), data.byId.get(id)?.currency ?? 'IRR', toman)) : ''
   );
+  const [phraseSource, chooseSource] = useState('');
+  const [dateVersion, refreshDate] = useState(0);
   const [phrase, setPhrase] = useState<string>();
   const [scale, setScale] = useState<Scale>();
   const [payee, setPayee] = useState(seed?.payee ?? '');
@@ -196,10 +198,25 @@ export function EntryForm({
     }
   }
   const smart = quick && phrase !== undefined;
-  const parsed = smart ? parsePhrase(phrase, scale) : undefined;
+  const parsed = smart ? describeExpense(phrase, todayKey, active, scale) : undefined;
+  const candidates = parsed?.matches;
+  const needsChoice = candidates !== undefined && candidates.length !== 1;
+  const sourceId = !candidates ? id : needsChoice ? phraseSource : candidates[0]!;
+  const sourceAccount = active.find((a) => a.id === sourceId);
+  const sourceReady = !!sourceAccount || sourceId === 'cash' || sourceId === 'unassigned';
+  const sourceLabel = sourceAccount ? accountLabel(sourceAccount) : sourceId === 'cash' ? cash : unassigned;
   const suggested = parsed ? suggestCategory(parsed.title, categories, data.rows) : undefined;
   function applyPhrase() {
-    if (!parsed) return;
+    if (!parsed || !sourceReady) return;
+    if (candidates) {
+      setId(sourceId);
+      setCard('');
+      if (sourceId === 'cash' || sourceId === 'unassigned') setRepeat(false);
+    }
+    if (parsed.date) {
+      setDate(parsed.date);
+      refreshDate((v) => v + 1);
+    }
     setAmount(show(parsed.amount));
     setCategory(suggested?.id ?? '');
     setPayee(parsed.title);
@@ -315,7 +332,7 @@ export function EntryForm({
       };
       const split = splitting ? buildSplit() : undefined;
       if (applied && quick) {
-        const source = active.find(a => a.id === id);
+        const source = active.find((a) => a.id === id);
         const rows: [string, string][] = [
           [l('amount'), digits(show(n)) + ' ' + unit(currency)],
           [text('You typed', 'متن شما'), applied],
@@ -330,11 +347,16 @@ export function EntryForm({
           rows.push([text('Your share', 'سهم شما'), digits(show(allocation.own))]);
           for (const share of allocation.shares) rows.push([share.name, digits(show(share.amountMinor))]);
         }
-        if (!await ask(text('Review expense', 'بررسی هزینه'), false, {
-          rows,
-          back: text('Edit', 'ویرایش'),
-          confirm: repeat ? text('Confirm schedule', 'تأیید برنامه') : text('Confirm & save', 'تأیید و ثبت'),
-        })) return;
+        if (
+          !(await ask(text('Review expense', 'بررسی هزینه'), false, {
+            rows,
+            back: text('Edit', 'ویرایش'),
+            confirm: repeat
+              ? text('Confirm schedule', 'تأیید برنامه')
+              : text('Confirm & save', 'تأیید و ثبت'),
+          }))
+        )
+          return;
       }
       if (repeat && ['expense', 'income'].includes(kind))
         await data.api.schedule(
@@ -504,6 +526,7 @@ export function EntryForm({
             size="sm"
             aria-expanded={smart}
             onClick={() => {
+              chooseSource('');
               setPhrase(smart ? undefined : '');
               setScale(undefined);
             }}
@@ -529,9 +552,13 @@ export function EntryForm({
                 dir="auto"
                 maxLength={180}
                 aria-label={text('Expense description', 'جمله هزینه')}
-                placeholder={text('200 toman pizza', '۲۰۰ تومن پیتزا')}
+                placeholder={text(
+                  'Yesterday with card Mellat 200 pizza',
+                  'دیروز با کارت ملت ۲۰۰ تومن پیتزا خریدم'
+                )}
                 value={phrase}
                 onChange={(e) => {
+                  chooseSource('');
                   setPhrase(e.target.value);
                   setScale(undefined);
                 }}
@@ -550,6 +577,33 @@ export function EntryForm({
                   <span>
                     <bdi>{parsed.title}</bdi> · {suggested?.label ?? l('uncat')}
                   </span>
+                  <small>
+                    <bdi dir="ltr">{digits(displayDate(parsed.date ?? date, j))}</bdi>
+                    {sourceReady && (
+                      <>
+                        {' '}
+                        · <bdi>{sourceLabel}</bdi>
+                      </>
+                    )}
+                  </small>
+                  {needsChoice && (
+                    <label>
+                      {candidates.length
+                        ? text('Several cards match. Choose one.', 'چند کارت پیدا شد. یکی را انتخاب کنید.')
+                        : text(
+                            'Card not found. Choose a payment source.',
+                            'کارت پیدا نشد. روش پرداخت را انتخاب کنید.'
+                          )}
+                      <NativeSelect value={phraseSource} onChange={(e) => chooseSource(e.target.value)}>
+                        <option value="" disabled>
+                          {text('Choose a card', 'انتخاب کارت')}
+                        </option>
+                        {choices}
+                        {!cashAccount && <option value="cash">{cash}</option>}
+                        {!unassignedAccount && <option value="unassigned">{unassigned}</option>}
+                      </NativeSelect>
+                    </label>
+                  )}
                   {parsed.flexible && (
                     <div className="tx-chips">
                       {(['exact', 'thousand', 'million'] as const).map((value, i) => (
@@ -564,7 +618,7 @@ export function EntryForm({
                       ))}
                     </div>
                   )}
-                  <Button type="button" variant="secondary" onClick={applyPhrase}>
+                  <Button type="button" variant="secondary" disabled={!sourceReady} onClick={applyPhrase}>
                     {text('Apply to expense', 'اعمال در فرم هزینه')}
                   </Button>
                 </>
@@ -847,7 +901,7 @@ export function EntryForm({
           <label>
             {l(repeat ? 'startDate' : 'when')}
             <Input
-              key={String(j)}
+              key={String(j) + dateVersion}
               name="date"
               onBlur={(e) => {
                 try {

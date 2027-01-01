@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parsePhrase, suggestCategory } from './semantic';
+import { describeExpense, parsePhrase, suggestCategory } from './semantic';
 import { parseDisplayAmount } from '../../../../core/domain/money';
 
 const categories = ['Food', 'Groceries', 'Shopping', 'Transportation'].map((id) => ({
@@ -42,3 +42,34 @@ it.each([
   '۲٫۵ ریال پیتزا',
   '۲ تومن و ۵۰۰ هزار پیتزا',
 ])('rejects %s', (s) => expect(parsePhrase(s)).toBeUndefined());
+
+const cards = [
+  { id: '1', name: 'روزمره', bankName: 'بانک ملت', last4: '4321' },
+  { id: '2', name: 'پس انداز', bankName: 'ملی ایران' },
+  { id: '3', name: 'قدیمی', bankName: 'ملت', archivedAt: 1 },
+];
+const describe = (input: string) => describeExpense(input, '2025-03-21', cards);
+it('extracts a card, previous day and clean expense from a full Persian sentence', () => {
+  const result = describe('دیروز با کارت ملت ۲۰۰ تومن پیتزا خریدم')!;
+  expect(result).toMatchObject({ date: '2025-03-20', matches: ['1'], title: 'پیتزا', amount: 2000000 });
+  expect(suggestCategory(result.title, categories, [])?.id).toBe('Food');
+});
+it.each([
+  ['پریروز پیتزا ۲۰۰ تومن با کارت روزمره', '2025-03-19', '1'],
+  ['سه روز پیش با کارت ملی ۲۰۰ تومن پیتزا گرفتم', '2025-03-18', '2'],
+  ['۱۴۰۳/۱۲/۳۰ با کارت بانک ملت ۲۰۰ تومن پیتزا', '2025-03-20', '1'],
+  ['پیتزا ۲۰۰ تومن 2025-03-20 کارت پس انداز', '2025-03-20', '2'],
+  ['دیشب کارت ۴۳۲۱ ۲۰۰ تومن پیتزا', '2025-03-20', '1'],
+  ['Yesterday with card Mellat 200 toman پیتزا', '2025-03-20', '1'],
+])('understands %s', (sentence, date, id) =>
+  expect(describe(sentence)).toMatchObject({ date, matches: [id], title: 'پیتزا' })
+);
+it('never picks an arbitrary card or date', () => {
+  expect(describe('کارت سامان ۲۰۰ پیتزا')?.matches).toEqual([]);
+  expect(
+    describeExpense('کارت ملت ۲۰۰ پیتزا', '2025-03-21', [...cards, { id: '4', name: 'ملت' }])?.matches
+  ).toEqual(['1', '4']);
+  expect(describe('امروز دیروز ۲۰۰ پیتزا')).toBeUndefined();
+  expect(describe('۱۴۰۴/۱۲/۳۰ پیتزا ۲۰۰')).toBeUndefined();
+  expect(describe('پیتزا ۲۰۰')?.matches).toBeUndefined();
+});

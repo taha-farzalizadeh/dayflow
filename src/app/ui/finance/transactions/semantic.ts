@@ -1,3 +1,6 @@
+import { addDays } from '../../../../modules/planning/domain/rules';
+import { bankKey, findBank } from '../banks';
+import { readDate } from './model';
 import { normalizeDigits, parseDisplayAmount } from '../../../../core/domain/money';
 
 const legacyNames: Record<string, string> = {
@@ -114,4 +117,125 @@ export function parsePhrase(raw: string, override?: Scale) {
   } catch {
     /* Reject fractional rials and unsafe totals. */
   }
+}
+
+type Source = {
+  id: string;
+  name: string;
+  bankName?: string;
+  last4?: string;
+  archivedAt?: number | null;
+};
+
+const offsets: Record<string, number> = {
+  امروز: 0,
+  امشب: 0,
+  دیروز: -1,
+  دیشب: -1,
+  پریروز: -2,
+  پریشب: -2,
+  'هفته پیش': -7,
+  'هفته قبل': -7,
+  'هفته گذشته': -7,
+  today: 0,
+  yesterday: -1,
+  'last night': -1,
+  'day before yesterday': -2,
+};
+const numbers: Record<string, number> = {
+  یک: 1,
+  دو: 2,
+  سه: 3,
+  چهار: 4,
+  پنج: 5,
+  شش: 6,
+  هفت: 7,
+  هشت: 8,
+  نه: 9,
+  ده: 10,
+};
+
+function aliases(a: Source) {
+  const names = [a.name, a.bankName ?? ''].map((n) => clean(n).replace(/^(کارت|card)\s+/, ''));
+  const bank = findBank(a.bankName || a.name);
+  if (bank) names.push(bank[0], bank[1], bank[0].replace(/ ایران$/, ''));
+  return names.map(bankKey).filter(Boolean);
+}
+
+// Extract context before parsing money so a date or card suffix isn't read as spending.
+export function describeExpense(raw: string, today: string, sources: readonly Source[], override?: Scale) {
+  if (raw.length > 180) return;
+  let text = raw
+    .replace(/[۰-۹٠-٩]/g, (d) => normalizeDigits(d))
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[،,](?!\d)|[.!؟]+$/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const dates = [
+    ...text.matchAll(
+      /(?:^|\s)(امروز|امشب|دیروز|دیشب|پریروز|پریشب|هفته (?:پیش|قبل|گذشته)|today|day before yesterday|yesterday|last night|(\d+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده) (?:روز (?:پیش|قبل)|days? ago)|\d{4}[/-]\d{1,2}[/-]\d{1,2})(?=\s|$)/gi
+    ),
+  ];
+  if (dates.length > 1) return;
+  let date: string | undefined;
+  const when = dates[0];
+  if (when) {
+    const token = when[1]!.toLowerCase();
+    if (/[/-]/.test(token)) {
+      try {
+        date = readDate(token, Number(token.slice(0, 4)) < 1700);
+      } catch {
+        return;
+      }
+    } else {
+      const count = when[2];
+      const delta = count ? -(numbers[count] ?? Number(count)) : offsets[token]!;
+      if (!Number.isSafeInteger(delta) || delta < -36500) return;
+      date = addDays(today, delta);
+    }
+    text = text.replace(when[0], ' ').trim();
+  }
+  let matches: string[] | undefined;
+  const marker =
+    /(?:^|\s)(?:(?:با|از|با استفاده از|with|using)\s+)?(?:کارت(?:م)?(?: بانک)?|بانک|card|bank)\s+/i.exec(
+      text
+    );
+  if (marker) {
+    const tail = text.slice(marker.index + marker[0].length).split(' ');
+    const available = sources.filter((a) => !a.archivedAt);
+    const names = available.map((a) => ({ a, keys: aliases(a) }));
+    let length = 1;
+    matches = [];
+    for (let n = Math.min(tail.length, 6); n > 0; n--) {
+      const key = bankKey(tail.slice(0, n).join(' '));
+      if (!key) continue;
+      const found = names.filter(
+        ({ a, keys }) =>
+          keys.includes(key) ||
+          (n === 1 &&
+            a.last4 === key &&
+            /^\d{4}$/.test(key) &&
+            (/\d/.test(text.slice(0, marker.index)) || tail.slice(1).some((t) => /\d/.test(t))))
+      );
+      if (found.length) {
+        matches = found.map(({ a }) => a.id);
+        length = n;
+        break;
+      }
+    }
+    text = (text.slice(0, marker.index) + ' ' + tail.slice(length).join(' ')).trim();
+    if (/(?:^|\s)(?:کارت|card)\s/i.test(text)) return;
+  }
+  const parsed = parsePhrase(text, override);
+  if (!parsed) return;
+  const title = parsed.title
+    .replace(/^(?:خریدم|بابت|برای|paid for|bought)\s+/i, '')
+    .replace(
+      /(?:^|\s)(?:(?:رو|را)\s+)?(?:خریدم|گرفتم|دادم|پرداخت کردم|خرج کردم|سفارش دادم|خوردم|پرداختم)$/,
+      ''
+    )
+    .trim();
+  if (!title) return;
+  return { ...parsed, title, date, matches };
 }
