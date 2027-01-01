@@ -15,7 +15,7 @@
  *   MEDICATION_MODULE.md for the full notification-limitation contract.
  */
 
-const CACHE_VERSION = 'dayflow-v20-46a6e6fcc37142ca';
+const CACHE_VERSION = 'dayflow-v20-36879c99424e8201';
 const PRECACHE = [
   './',
   './index.html',
