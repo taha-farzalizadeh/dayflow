@@ -1,3 +1,5 @@
+import { obligations } from './obligations';
+import { allocate, type Split } from './split';
 import type { DayflowDB } from '../../../core/db/database';
 import { rwTransaction } from '../../../core/db/transaction';
 import { toDelta, sumMinor, assertSafeMinor } from '../../../core/domain/money';
@@ -46,7 +48,7 @@ export function occurrences(s: Schedule, today: string) {
     .slice(0, 5);
 }
 export function locked(t: Transaction) {
-  return !!(t.kind === 'opening' || t.installmentId || t.debtId || t.shoppingItemId || t.feeFor);
+  return !!(t.splitId || t.kind === 'opening' || t.installmentId || t.debtId || t.shoppingItemId || t.feeFor);
 }
 export function ledger(db: DayflowDB) {
   const api = createFinanceService(db),
@@ -84,7 +86,7 @@ export function ledger(db: DayflowDB) {
       .filter(isLive)
       .toArray();
   }
-  async function write(e: Entry, old?: Transaction, schedule?: Schedule) {
+  async function write(e: Entry, old?: Transaction, schedule?: Schedule, splitId?: string) {
     const a = await usable(e.accountId);
     if (old && (locked(old) || old.kind !== e.kind || (await tx.get(old.id))?.rev !== old.rev))
       throw Error('linked');
@@ -192,6 +194,7 @@ export function ledger(db: DayflowDB) {
     else
       await tx.create({
         ...fields,
+        splitId,
         ...(schedule
           ? {
               isRecurring: true,
@@ -201,14 +204,67 @@ export function ledger(db: DayflowDB) {
           : {}),
       });
   }
+  async function postSplit(e: Entry, split: Split) {
+    if (e.kind !== 'expense' || e.refundOfTransactionId) throw Error('linked');
+    const { own, shares } = allocate(e.amountMinor, split);
+    const account = await usable(e.accountId);
+    const splitId = uuidv7();
+    const occurredAt = new Date(e.date + 'T' + e.time).getTime();
+    if (!Number.isFinite(occurredAt)) throw Error('badDate');
+    if (own) await write({ ...e, amountMinor: own }, undefined, undefined, splitId);
+    const service = obligations(db);
+    for (const [i, { name, amountMinor }] of shares.entries()) {
+      if (!name) throw Error('invalidExpense');
+      await service.create(
+        {
+          request: splitId + '.' + i,
+          type: 'personal',
+          direction: 'owed_to_me',
+          name: e.payee ? name + ' · ' + e.payee : name,
+          counterparty: name,
+          description: e.note,
+          principalMinor: amountMinor,
+          currency: account.currency,
+          accountId: e.accountId,
+          cardId: e.cardId,
+          startDate: e.date,
+          calendar: split.calendar,
+          noDeadline: true,
+          fund: true,
+          reminders: { enabled: false, beforeDays: [] },
+          parts: [
+            {
+              dueDate: e.date,
+              amountMinor,
+              principalComponentMinor: amountMinor,
+              interestComponentMinor: 0,
+              financingMinor: 0,
+            },
+          ],
+        },
+        {
+          splitId,
+          occurredAt,
+          note: e.note,
+          tags: e.tags,
+          attachments: !own && !i ? e.attachments : undefined,
+        }
+      );
+    }
+  }
   return {
+    splitExpense: (e: Entry, split: Split) =>
+      rwTransaction(db, [...tables, 'debts'], async () => {
+        await postSplit(e, split);
+      }),
     quickExpense: (
       e: Entry,
       currency: import('../../../core/domain/types').CurrencyCode,
       kind: 'cash' | 'unassigned',
       name: string,
+      split?: Split
     ) =>
-      rwTransaction(db, tables, async () => {
+      rwTransaction(db, split ? [...tables, 'debts'] : tables, async () => {
         if (e.kind !== 'expense' || e.cardId || e.refundOfTransactionId) throw Error('linked');
         const refs = db.table<{ key: string; value: string }, string>('settings');
         const key = 'finance.quick.' + kind + '.' + currency;
@@ -227,7 +283,8 @@ export function ledger(db: DayflowDB) {
           });
           await refs.put({ key, value: account.id });
         }
-        await write({ ...e, accountId: account.id });
+        if (split) await postSplit({ ...e, accountId: account.id }, split);
+        else await write({ ...e, accountId: account.id });
         return account.id;
       }),
     save: (e: Entry, old?: Transaction) =>
@@ -283,7 +340,7 @@ export function ledger(db: DayflowDB) {
         await settings.put(row);
       }),
     defaults: (
-      items: { kind: Category['kind']; names: string[]; icon: string; color: string; systemKey: string }[],
+      items: { kind: Category['kind']; names: string[]; icon: string; color: string; systemKey: string }[]
     ) =>
       rwTransaction(db, ['categories'], async () => {
         const all = await cats.getAll();
@@ -293,7 +350,7 @@ export function ledger(db: DayflowDB) {
               (c) =>
                 c.kind === item.kind &&
                 (c.systemKey === item.systemKey ||
-                  item.names.some((n) => n.toLowerCase() === c.name.trim().toLowerCase())),
+                  item.names.some((n) => n.toLowerCase() === c.name.trim().toLowerCase()))
             )
           )
             continue;
@@ -307,7 +364,7 @@ export function ledger(db: DayflowDB) {
       icon: string,
       color: string,
       parentId: string | null,
-      old?: Category,
+      old?: Category
     ) =>
       rwTransaction(db, ['categories'], async () => {
         const all = await cats.getAll();
@@ -318,7 +375,7 @@ export function ledger(db: DayflowDB) {
               c.id !== old?.id &&
               c.kind === kind &&
               c.parentId === parentId &&
-              c.name.toLowerCase() === name.toLowerCase(),
+              c.name.toLowerCase() === name.toLowerCase()
           )
         )
           throw Error('duplicateName');

@@ -1,3 +1,4 @@
+import { failedFeedback, reportSave } from '../Feedback';
 import { digits } from '../format';
 import { liveQuery } from 'dexie';
 import { useMemo } from 'react';
@@ -102,9 +103,16 @@ export function useCal() {
     banner: true,
     ...data,
   };
-  function save(changes: Partial<Pref>) {
-    if(changes.j !== undefined || changes.h12 !== undefined) void updatePrefs({jalali: changes.j ?? pref.j, h12: changes.h12 ?? pref.h12});
-    return db.table('settings').put({ key: 'calendar.preferences', value: { ...pref, ...changes } });
+  function save(changes: Partial<Pref>, silent = false) {
+    const operation = Promise.all([
+      db.table('settings').put({ key: 'calendar.preferences', value: { ...pref, ...changes } }),
+      changes.j !== undefined || changes.h12 !== undefined
+        ? updatePrefs({jalali: changes.j ?? pref.j, h12: changes.h12 ?? pref.h12})
+        : undefined,
+    ]);
+    if (silent) return operation;
+    if (changes.view) return operation.catch(failedFeedback);
+    return reportSave(operation);
   }
   const { j, h12 } = pref;
   const fmt = useMemo(() => {

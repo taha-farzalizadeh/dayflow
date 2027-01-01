@@ -1,3 +1,4 @@
+import { feedback } from '../../Feedback';
 import {ask} from '../../Confirm';
 import { Button, Input, NativeSelect } from '../../Controls';
 import {CategoryMark} from '../../icons';
@@ -6,17 +7,16 @@ import { useDisplay, problem, type Data } from './model';
 export function Categories({ data }: { data: Data }) {
   const { l } = useDisplay(data);
   const [kind, type] = useState<'income' | 'expense'>('expense'),
-    [id, edit] = useState(''),
-    [msg, set] = useState('');
+    [id, edit] = useState('');
   const list = data.cats.filter((c) => c.kind === kind),
     item = list.find((c) => c.id === id);
   async function run(action: () => Promise<unknown>, done = false) {
     try {
       await action();
-      set(l('saved'));
+      feedback(l('saved'));
       if (done) edit('');
     } catch (e) {
-      set(problem(e, l));
+      feedback(problem(e, l), true);
     }
   }
   const live = list.filter((c) => !c.archivedAt);
@@ -39,7 +39,7 @@ export function Categories({ data }: { data: Data }) {
           + {l('newCategory')}
         </Button>
       </div>
-      {msg && <p role="status">{msg}</p>}
+
       {id && (
         <form
           className="tx-form"

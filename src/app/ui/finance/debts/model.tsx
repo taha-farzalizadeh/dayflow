@@ -1,3 +1,4 @@
+import { feedback } from '../../Feedback';
 import { Button, Input, NativeSelect } from '../../Controls';
 import { useMemo, useState, useRef, type ReactNode, type FormEvent } from 'react';
 import { liveQuery } from 'dexie';
@@ -277,6 +278,7 @@ export function Editor({
     try {
       await save(new FormData(e.currentTarget));
     } catch (err) {
+      feedback(l('Could not save changes', 'تغییرات ثبت نشد'), true);
       const k = err instanceof Error ? err.message : '';
       fail(
         k === 'latest'

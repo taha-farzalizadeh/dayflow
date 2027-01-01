@@ -414,3 +414,21 @@ input[type="time"]::-webkit-date-and-time-value {
 body .tx-pair:has(input[type="time"]) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr));
 }
+.decision-review {
+  margin: 0;
+  max-height: 50dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.decision-review > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.decision-review dt { color: var(--muted-foreground); font-size: 13px; }
+.decision-review dd { margin: 0; text-align: end; font-weight: 550; }
+.decision-review > div:first-child dd { color: var(--primary); font-size: 20px; }

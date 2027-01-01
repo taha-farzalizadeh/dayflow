@@ -1,3 +1,4 @@
+import { feedback, reportSave } from '../Feedback';
 import { Button } from '../Controls';
 import {Controls} from './Security';
 import { useCal } from "../calendar/data";
@@ -48,6 +49,7 @@ export function SettingsView(): JSX.Element {
 
   async function requestPersist(): Promise<void> {
     const granted = await requestPersistence();
+    feedback(t(granted ? 'settings.persisted' : 'settings.notPersisted'), !granted);
     setPersisted(granted);
     void navigator.storage
       ?.estimate?.()
@@ -70,7 +72,7 @@ export function SettingsView(): JSX.Element {
         <Segmented<Lang>
           ariaLabel={t("settings.language")}
           value={prefs.lang}
-          onChange={(lang) => void updatePrefs({ lang })}
+          onChange={(lang) => void updatePrefs({ lang }).then(() => feedback(lang === 'fa' ? 'ذخیره شد' : 'Saved'), () => feedback(t('common.error'), true))}
           options={[
             {
               value: "en",
@@ -85,7 +87,7 @@ export function SettingsView(): JSX.Element {
         <Segmented<UiPrefs["numerals"]>
           ariaLabel={t("settings.numerals")}
           value={prefs.numerals}
-          onChange={(numerals) => void updatePrefs({ numerals })}
+          onChange={(numerals) => void reportSave(updatePrefs({ numerals }))}
           options={[
             {
               value: "latn",

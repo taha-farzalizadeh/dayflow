@@ -1,3 +1,4 @@
+import { feedback } from '../../Feedback';
 import { Button, Input } from '../../Controls';
 import { useRef, useState, type ReactNode } from 'react';
 import { parseDisplayAmount } from '../../../../core/domain/money';
@@ -100,6 +101,7 @@ export function Form({
           try {
             await save(new FormData(e.currentTarget));
           } catch (e) {
+            feedback(errorText(e, l), true);
             set(errorText(e, l));
           } finally {
             guard.current = false;

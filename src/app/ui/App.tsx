@@ -2,6 +2,7 @@ import { uuidv7 } from '../../core/domain/ids';
 import {Loading} from './Primitives';
 import {deviceTimeZone} from '../../core/calendar/timezone';
 import {Picker} from './Picker';
+import { Feedback } from './Feedback';
 import {Gate} from './views/Security';
 import {Health} from './Health';
 import { Shopping } from './Shopping';
@@ -10,7 +11,7 @@ import { Reports } from './finance/reports/Reports';
 import type { CurrencyCode } from '../../core/domain/types';
 import { Budgets } from './finance/budgets/Budgets';
 import { Transactions } from './finance/transactions/Transactions';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { DayflowDB } from '../../core/db/database';
 import { createFinanceService } from '../../modules/finance';
@@ -49,6 +50,7 @@ type BootState =
 export function App(): JSX.Element {
   const [boot, setBoot] = useState<BootState>({ phase: 'loading' });
   const [prefs, setPrefs] = useState<UiPrefs>(DEFAULT_PREFS);
+  const lastPrefs = useRef(prefs);
   const [noteId,openNote]=useState('');
   function showNote(id:string){setSearchOpen(false);setQuickAddOpen(false);setQuickTask(false);setExpenseAccount(undefined);openNote(id);setView('notes')}
   const [initialTask, targetTask] = useState<string>();
@@ -119,6 +121,7 @@ export function App(): JSX.Element {
         await db.open();
         const initial = await loadPrefs(db);
         if (cancelled) return;
+        lastPrefs.current = initial;
         setPrefs(initial);
         setBoot({ phase: 'ready', db, initialPrefs: initial });
       } catch (error) {
@@ -153,14 +156,18 @@ export function App(): JSX.Element {
     };
   }, [boot]);
 
+  const prefsQueue = useRef(Promise.resolve());
   const updatePrefs = useCallback(
     async (patch: Partial<UiPrefs>): Promise<void> => {
       if (!services) return;
-      setPrefs((current) => {
-        const next = { ...current, ...patch };
-        void savePrefs(services.db, next);
-        return next;
+      const pending = prefsQueue.current.then(async () => {
+        const next = { ...lastPrefs.current, ...patch };
+        await savePrefs(services.db, next);
+        lastPrefs.current = next;
+        setPrefs(next);
       });
+      prefsQueue.current = pending.catch(() => undefined);
+      await pending;
     },
     [services],
   );
@@ -220,7 +227,7 @@ export function App(): JSX.Element {
 
   return (
     <AppContextProvider value={contextValue}>
-      <Gate><Picker/><AppShell
+      <Feedback/><Gate><Picker/><AppShell
         active={view === 'shopping' ? 'dashboard' : view}
         onNavigate={(v) => {
           openNote("");targetTask(undefined);

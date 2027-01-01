@@ -1,3 +1,7 @@
+import { ask } from '../../Confirm';
+import { parsePhrase, suggestCategory, type Scale } from './semantic';
+import { feedback } from '../../Feedback';
+import { allocate, type Split } from '../../../../modules/finance/services/split';
 import { Button, Input, NativeSelect, Textarea } from '../../Controls';
 import { useState, useRef, type FormEvent } from 'react';
 import { deriveBalance, type Entry, type Transaction } from '../../../../modules/finance';
@@ -71,10 +75,10 @@ export function EntryForm({
     draft.transfer
       ? 'transfer'
       : refund
-        ? 'refund'
-        : seed?.kind === 'opening'
-          ? 'adjustment'
-          : (seed?.kind ?? 'expense'),
+      ? 'refund'
+      : seed?.kind === 'opening'
+      ? 'adjustment'
+      : seed?.kind ?? 'expense'
   );
   const quick = kind === 'expense' && !seed && !refund;
   const [requested, setId] = useState(
@@ -90,11 +94,11 @@ export function EntryForm({
             !data.byId.get(row.accountId)?.archivedAt && (!last || row.createdAt > last.createdAt)
               ? row
               : last,
-          undefined,
+          undefined
         )?.accountId,
       ].find((x) => (quick && (x === 'cash' || x === 'unassigned')) || active.some((a) => a.id === x)) ??
       active[0]?.id ??
-      'unassigned',
+      'unassigned'
   );
   const mapped = (key: string) =>
     active.find(
@@ -102,22 +106,26 @@ export function EntryForm({
         a.kind === 'cash' &&
         a.currency === currencyDefault &&
         a.id ===
-          data.quickAccounts.find((x) => x.key === 'finance.quick.' + key + '.' + currencyDefault)?.value,
+          data.quickAccounts.find((x) => x.key === 'finance.quick.' + key + '.' + currencyDefault)?.value
     );
   const cashAccount = mapped('cash'),
     unassignedAccount = mapped('unassigned');
   const id =
-    quick && ['cash', 'unassigned'].includes(requested) ? (mapped(requested)?.id ?? requested) : requested;
+    quick && ['cash', 'unassigned'].includes(requested) ? mapped(requested)?.id ?? requested : requested;
   const [dest, setDest] = useState(target?.accountId ?? '');
   const [amount, setAmount] = useState(() =>
-    seed ? groupNumber(decimal(Math.abs(seed.amountMinor), data.byId.get(id)?.currency ?? 'IRR', toman)) : '',
+    seed ? groupNumber(decimal(Math.abs(seed.amountMinor), data.byId.get(id)?.currency ?? 'IRR', toman)) : ''
   );
+  const [phrase, setPhrase] = useState<string>();
+  const [scale, setScale] = useState<Scale>();
+  const [payee, setPayee] = useState(seed?.payee ?? '');
+  const [applied, setApplied] = useState('');
   const [charge, setCharge] = useState(
-    fee ? groupNumber(decimal(-fee.amountMinor, data.byId.get(id)?.currency ?? 'IRR', toman)) : '',
+    fee ? groupNumber(decimal(-fee.amountMinor, data.byId.get(id)?.currency ?? 'IRR', toman)) : ''
   );
   const initialCategory = seed?.categoryId ?? refund?.categoryId ?? '';
   const [category, setCategory] = useState(
-    !old && data.catMap.get(initialCategory)?.archivedAt ? '' : initialCategory,
+    !old && data.catMap.get(initialCategory)?.archivedAt ? '' : initialCategory
   );
   const [card, setCard] = useState(seed?.cardId ?? '');
   const [repeat, setRepeat] = useState(!!plan),
@@ -132,6 +140,10 @@ export function EntryForm({
   const [files, setFiles] = useState(seed?.attachments ?? []);
   const [operation, setOperation] = useState('＋'),
     [operand, setOperand] = useState('');
+  const [sharing, toggleSharing] = useState(false);
+  const [mode, changeMode] = useState<Split['mode']>('equal');
+  const [people, setPeople] = useState([{ name: '', value: '' }]);
+  const splitting = quick && sharing;
   const virtual = quick && (id === 'cash' || id === 'unassigned');
   const account = active.find((a) => a.id === id) ?? (virtual ? { currency: currencyDefault } : undefined);
   if (!account)
@@ -148,7 +160,7 @@ export function EntryForm({
     destination = data.byId.get(dest);
   const categories = data.cats.filter(
     (c) =>
-      c.kind === (kind === 'income' ? 'income' : 'expense') && (!c.archivedAt || c.id === old?.categoryId),
+      c.kind === (kind === 'income' ? 'income' : 'expense') && (!c.archivedAt || c.id === old?.categoryId)
   );
   const recent = [
     ...new Set([
@@ -161,9 +173,44 @@ export function EntryForm({
     .slice(0, 4);
   const parse = (s: string) => parseDisplayAmount(s, currency, toman);
   const show = (n: number) => groupNumber(decimal(n, currency, toman).replace(/\.0+$/, ''));
+  function buildSplit(): Split {
+    return {
+      calendar: j ? 'jalali' : 'gregorian',
+      mode,
+      people: people.map(({ name, value }) => {
+        if (mode === 'percent') {
+          const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(normalizeDigits(value).replace('٫', '.'));
+          if (!match) throw Error('invalidExpense');
+          return { name, value: Number(match[1] + (match[2] ?? '').padEnd(2, '0')) };
+        }
+        return { name, value: mode === 'amount' ? parse(value) : 0 };
+      }),
+    };
+  }
+  let preview: ReturnType<typeof allocate> | undefined;
+  if (splitting) {
+    try {
+      preview = allocate(parse(amount), buildSplit());
+    } catch {
+      /* incomplete input */
+    }
+  }
+  const smart = quick && phrase !== undefined;
+  const parsed = smart ? parsePhrase(phrase, scale) : undefined;
+  const suggested = parsed ? suggestCategory(parsed.title, categories, data.rows) : undefined;
+  function applyPhrase() {
+    if (!parsed) return;
+    setAmount(show(parsed.amount));
+    setCategory(suggested?.id ?? '');
+    setPayee(parsed.title);
+    setApplied(phrase?.trim() ?? '');
+    setPhrase(undefined);
+    setScale(undefined);
+    setError('');
+  }
   const suggestions = [
     ...new Set(
-      data.rows.filter((t) => t.accountId === id && t.kind === kind).map((t) => Math.abs(t.amountMinor)),
+      data.rows.filter((t) => t.accountId === id && t.kind === kind).map((t) => Math.abs(t.amountMinor))
     ),
   ].slice(0, 3);
   function calc() {
@@ -185,7 +232,7 @@ export function EntryForm({
       setError(l('invalidExpense'));
     }
   }
-  function preview() {
+  function transferPreview() {
     if (!destination) return null;
     if (destination.currency !== currency || dest === id) return <p role="alert">{l('fx')}</p>;
     try {
@@ -199,8 +246,8 @@ export function EntryForm({
             const original = old
               ? deriveBalance(
                   data.rows.filter(
-                    (t) => t.accountId === k && (legs.some((x) => x.id === t.id) || fee?.id === t.id),
-                  ),
+                    (t) => t.accountId === k && (legs.some((x) => x.id === t.id) || fee?.id === t.id)
+                  )
                 )
               : 0;
             return (
@@ -221,6 +268,10 @@ export function EntryForm({
   }
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
+    if (smart) {
+      applyPhrase();
+      return;
+    }
     if (guard.current) return;
     guard.current = true;
     setBusy(true);
@@ -262,6 +313,29 @@ export function EntryForm({
           : { categoryId: category || undefined, cardId: card || undefined }),
         refundOfTransactionId: refund?.id ?? item?.refundOfTransactionId,
       };
+      const split = splitting ? buildSplit() : undefined;
+      if (applied && quick) {
+        const source = active.find(a => a.id === id);
+        const rows: [string, string][] = [
+          [l('amount'), digits(show(n)) + ' ' + unit(currency)],
+          [text('You typed', 'متن شما'), applied],
+          [l('title'), e.payee || '—'],
+          [l('category'), data.catMap.get(category)?.label ?? l('uncat')],
+          [l('account'), source ? accountLabel(source) : id === 'cash' ? cash : unassigned],
+          [l('when'), digits(displayDate(start, j) + ' · ' + time)],
+        ];
+        if (repeat) rows.push([l('repeat'), l(freq)]);
+        if (split) {
+          const allocation = allocate(n, split);
+          rows.push([text('Your share', 'سهم شما'), digits(show(allocation.own))]);
+          for (const share of allocation.shares) rows.push([share.name, digits(show(share.amountMinor))]);
+        }
+        if (!await ask(text('Review expense', 'بررسی هزینه'), false, {
+          rows,
+          back: text('Edit', 'ویرایش'),
+          confirm: repeat ? text('Confirm schedule', 'تأیید برنامه') : text('Confirm & save', 'تأیید و ثبت'),
+        })) return;
+      }
       if (repeat && ['expense', 'income'].includes(kind))
         await data.api.schedule(
           e,
@@ -272,7 +346,7 @@ export function EntryForm({
             until: readDate(val('until'), j) || undefined,
             byWeekday: freq === 'weekly' ? form.getAll('days').map(Number) : undefined,
           },
-          plan?.id,
+          plan?.id
         );
       else if (virtual) {
         await data.api.quickExpense(
@@ -280,22 +354,37 @@ export function EntryForm({
           currency,
           id === 'cash' ? 'cash' : 'unassigned',
           id === 'cash' ? cash : unassigned,
+          split
         );
-        saved(again, id);
-        return;
-      } else await data.api.save(e, old);
+      } else if (split) await data.api.splitExpense(e, split);
+      else await data.api.save(e, old);
+      feedback(
+        repeat || old
+          ? l('saved')
+          : split
+          ? text('Expense split recorded', 'تقسیم هزینه ثبت شد')
+          : kind === 'expense'
+          ? text('Expense recorded', 'هزینه ثبت شد')
+          : kind === 'income'
+          ? text('Income recorded', 'درآمد ثبت شد')
+          : kind === 'transfer'
+          ? text('Transfer recorded', 'انتقال ثبت شد')
+          : l('saved')
+      );
       saved(again, id);
     } catch (err) {
+      feedback(problem(err, l), true);
       setError(problem(err, l));
     } finally {
       guard.current = false;
       setBusy(false);
     }
   }
-  const canRepeat = !virtual && !old && (kind === 'expense' || kind === 'income');
+  const canRepeat = !splitting && !virtual && !old && (kind === 'expense' || kind === 'income');
   function accountLabel(a: (typeof active)[number]) {
     if (cashAccount?.id === a.id && ['Cash', 'نقدی'].includes(a.name)) return cash;
-    if (unassignedAccount?.id === a.id && ['Unassigned', 'بدون حساب','بدون کارت'].includes(a.name)) return unassigned;
+    if (unassignedAccount?.id === a.id && ['Unassigned', 'بدون حساب', 'بدون کارت'].includes(a.name))
+      return unassigned;
     return a.last4 ? a.name + ' · ' + a.last4 : a.name;
   }
   const choices = active
@@ -312,13 +401,16 @@ export function EntryForm({
           .replaceAll(',', '٬')
           .replace('.', '٫')
       : v;
+  const titleField = (
+    <label>
+      {l('title')}
+      <Input name="title" dir="auto" value={payee} onChange={(e) => setPayee(e.target.value)} />
+    </label>
+  );
   const extra = (
     <>
       {' '}
-      <label>
-        {l('title')}
-        <Input name="title" defaultValue={seed?.payee} />
-      </label>
+      {!(quick && applied) && titleField}
       <details>
         <summary>{l('calculate')}</summary>
         <div className="tx-calc">
@@ -362,7 +454,7 @@ export function EntryForm({
         ) {
           e.preventDefault();
           if (e.target.closest('.tx-calc')) calc();
-          else e.currentTarget.requestSubmit();
+          else if (!splitting) e.currentTarget.requestSubmit();
         }
       }}
     >
@@ -381,6 +473,8 @@ export function EntryForm({
                   if (active[0]!.currency !== currency) setAmount('');
                   setId(active[0]!.id);
                 } else if (requested !== id) setId(id);
+                setPhrase(undefined);
+                setScale(undefined);
                 setKind(k);
                 setCategory('');
                 setRepeat(false);
@@ -397,43 +491,131 @@ export function EntryForm({
           {money(
             -original.amountMinor -
               deriveBalance(
-                data.rows.filter((t) => t.refundOfTransactionId === original.id && t.id !== old?.id),
+                data.rows.filter((t) => t.refundOfTransactionId === original.id && t.id !== old?.id)
               ),
-            currency,
+            currency
           )}
         </p>
       )}
-      <label className="entry-value">
-        {l('amount')} · {unit(currency)}
-        <Input
-          className="tx-amount"
-          id="qa-amount"
-          style={quick && amount.length > 12 ? { fontSize: 'clamp(17px,5vw,24px)' } : undefined}
-          dir="ltr"
-          required
-          autoFocus
-          inputMode={precision(currency, toman) ? 'decimal' : 'numeric'}
-          value={quick ? digits(amount) : amount}
-          placeholder={digits('0')}
-          onChange={(e) => {
-            const v = normalizeDigits(e.target.value).replace('٫', '.');
-            if (/^\d*\.?\d*$/.test(v)) {
-              setAmount(groupNumber(v));
-              setError('');
-            }
-          }}
-        />
-      </label>
-      <div className="tx-chips tx-suggestions">
-        {(suggestions.length && !data.prefs.private
-          ? suggestions
-          : (currency === 'IRR' ? [10000, 100000, 1000000] : [5, 10, 25]).map((n) => parse(String(n)))
-        ).map((n) => (
-          <Button type="button" key={n} onClick={() => setAmount(show(n))}>
-            {digits(show(n))}
+      {quick && (
+        <section className="phrase-entry" data-open={smart}>
+          <Button
+            type="button"
+            size="sm"
+            aria-expanded={smart}
+            onClick={() => {
+              setPhrase(smart ? undefined : '');
+              setScale(undefined);
+            }}
+          >
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3ZM19 2V9M15.5 5.5H22" />
+            </svg>
+            {smart ? text('Manual entry', 'ورود دستی') : text('Describe expense', 'ثبت با یک جمله')}
           </Button>
-        ))}
-      </div>
+          {smart && (
+            <>
+              <Input
+                autoFocus
+                dir="auto"
+                maxLength={180}
+                aria-label={text('Expense description', 'جمله هزینه')}
+                placeholder={text('200 toman pizza', '۲۰۰ تومن پیتزا')}
+                value={phrase}
+                onChange={(e) => {
+                  setPhrase(e.target.value);
+                  setScale(undefined);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    applyPhrase();
+                  }
+                }}
+              />
+              {parsed ? (
+                <>
+                  <strong>
+                    {digits(show(parsed.amount))} {unit(currency)}
+                  </strong>
+                  <span>
+                    <bdi>{parsed.title}</bdi> · {suggested?.label ?? l('uncat')}
+                  </span>
+                  {parsed.flexible && (
+                    <div className="tx-chips">
+                      {(['exact', 'thousand', 'million'] as const).map((value, i) => (
+                        <Button
+                          type="button"
+                          key={value}
+                          aria-pressed={parsed.scale === value}
+                          onClick={() => setScale(value)}
+                        >
+                          {[text('Toman', 'تومان'), text('Thousand', 'هزار'), text('Million', 'میلیون')][i]}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  <Button type="button" variant="secondary" onClick={applyPhrase}>
+                    {text('Apply to expense', 'اعمال در فرم هزینه')}
+                  </Button>
+                </>
+              ) : (
+                <small>
+                  {text(
+                    'Use one amount and a title, e.g. 2 million groceries. Defaults to Toman.',
+                    'یک مبلغ و عنوان بنویسید، مثل «۲ میلیون خرید خونه». پیش‌فرض تومان است.'
+                  )}
+                </small>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      {!smart && (
+        <>
+          <label className="entry-value">
+            {l('amount')} · {unit(currency)}
+            <Input
+              className="tx-amount"
+              id="qa-amount"
+              style={quick && amount.length > 12 ? { fontSize: 'clamp(17px,5vw,24px)' } : undefined}
+              dir="ltr"
+              required
+              autoFocus
+              inputMode={precision(currency, toman) ? 'decimal' : 'numeric'}
+              value={quick ? digits(amount) : amount}
+              placeholder={digits('0')}
+              onChange={(e) => {
+                const v = normalizeDigits(e.target.value).replace('٫', '.');
+                if (/^\d*\.?\d*$/.test(v)) {
+                  setAmount(groupNumber(v));
+                  setError('');
+                }
+              }}
+            />
+          </label>
+          <div className="tx-chips tx-suggestions">
+            {(suggestions.length && !data.prefs.private
+              ? suggestions
+              : (currency === 'IRR' ? [10000, 100000, 1000000] : [5, 10, 25]).map((n) => parse(String(n)))
+            ).map((n) => (
+              <Button type="button" key={n} onClick={() => setAmount(show(n))}>
+                {digits(show(n))}
+              </Button>
+            ))}
+          </div>
+          {quick && applied && titleField}
+        </>
+      )}
       <label className="funding">
         {l(transfer ? 'transferFrom' : 'account')}
         <NativeSelect
@@ -489,7 +671,7 @@ export function EntryForm({
               }}
             />
           </label>
-          {preview()}
+          {transferPreview()}
         </>
       ) : (
         <>
@@ -531,6 +713,102 @@ export function EntryForm({
             ))}
           </div>
         </>
+      )}
+      {quick && !repeat && (
+        <section className="expense-split">
+          <Button
+            type="button"
+            variant="ghost"
+            aria-expanded={sharing}
+            onClick={() => toggleSharing(!sharing)}
+          >
+            {text('Split expense', 'تقسیم هزینه')} <span>{sharing ? '−' : '+'}</span>
+          </Button>
+          {sharing && (
+            <>
+              <div className="tx-chips">
+                {(['equal', 'amount', 'percent'] as const).map((m, i) => (
+                  <Button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => {
+                      if (mode === m) return;
+                      changeMode(m);
+                      setPeople(people.map((p) => ({ ...p, value: '' })));
+                    }}
+                  >
+                    {[text('Equal', 'مساوی'), text('Amounts', 'مبلغ دلخواه'), text('Percent', 'درصد')][i]}
+                  </Button>
+                ))}
+              </div>
+              <small>
+                {text(
+                  'Enter the others’ shares. They’ll appear in Receivables. Only your share counts as spending.',
+                  'سهم دیگران به طلب‌ها اضافه می‌شود. فقط سهم شما هزینه محسوب می‌شود.'
+                )}
+              </small>
+              {people.map((p, i) => {
+                const update = (patch: Partial<typeof p>) =>
+                  setPeople(people.map((row, k) => (i === k ? { ...row, ...patch } : row)));
+                const label = text('Person', 'نام شخص') + ' ' + digits(String(i + 1));
+                return (
+                  <div key={i} className="share-row">
+                    <Input
+                      required
+                      aria-label={label}
+                      placeholder={label}
+                      value={p.name}
+                      onChange={(ev) => update({ name: ev.target.value })}
+                    />
+                    {mode !== 'equal' && (
+                      <Input
+                        required
+                        inputMode="decimal"
+                        aria-label={label + ' ' + (mode === 'percent' ? '%' : unit(currency))}
+                        placeholder={mode === 'percent' ? '%' : unit(currency)}
+                        value={digits(p.value)}
+                        onChange={(ev) => update({ value: groupNumber(ev.target.value) })}
+                      />
+                    )}
+                    {mode !== 'amount' && preview && (
+                      <small>{money(preview.shares[i]!.amountMinor, currency)}</small>
+                    )}
+                    {people.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={text('Remove', 'حذف') + ' ' + label}
+                        onClick={() => setPeople(people.filter((_, k) => k !== i))}
+                      >
+                        ×
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPeople([...people, { name: '', value: '' }])}
+              >
+                {text('+ Add person', '+ افزودن شخص')}
+              </Button>
+              {preview ? (
+                <strong>
+                  {text('Your share', 'سهم شما')} · {money(preview.own, currency)}
+                </strong>
+              ) : (
+                <small>
+                  {text(
+                    'Enter a total and positive shares within the total.',
+                    'مبلغ کل و سهم‌های مثبت را وارد کنید. مجموع سهم‌ها نباید از کل بیشتر باشد.'
+                  )}
+                </small>
+              )}
+            </>
+          )}
+        </section>
       )}
       {!quick && extra}
       <details open={!!old || transfer || !!plan}>
@@ -674,12 +952,21 @@ export function EntryForm({
             {l('cancel')}
           </Button>
           {!old && !plan && !refund && (
-            <Button type="submit" value="again" className="btn btn-subtle" disabled={busy}>
+            <Button
+              type="submit"
+              value="again"
+              className="btn btn-subtle"
+              disabled={smart || busy || (splitting && (!preview || people.some((p) => !p.name.trim())))}
+            >
               {l('again')}
             </Button>
           )}
-          <Button type="submit" className="btn btn-primary" disabled={busy}>
-            {l('save')}
+          <Button
+            type="submit"
+            className="btn btn-primary"
+            disabled={smart || busy || (splitting && (!preview || people.some((p) => !p.name.trim())))}
+          >
+            {quick && applied ? text('Review', 'بررسی') : l('save')}
           </Button>
         </div>
       </footer>

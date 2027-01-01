@@ -1,3 +1,4 @@
+import { feedback } from '../Feedback';
 import { NavigationArrow } from '../icons';
 import {IconCheckCircle} from '../icons';
 import {ask} from '../Confirm';
@@ -71,8 +72,7 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
     [sort, order] = useState('manual'),
     [group, groupBy] = useState(''),
     [limit, more] = useState(60);
-  const [msg, notify] = useState(''),
-    [undo, remember] = useState<(() => Promise<unknown>) | undefined>();
+  const [undo, remember] = useState<(() => Promise<unknown>) | undefined>();
   const mode = data.prefs.mode ?? 'list';
   const projects = useMemo(
       () => [...data.projects].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -132,18 +132,18 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
     return () => window.removeEventListener('keydown', shortcut);
   }, [edit]);
   useEffect(() => {
-    if (msg) {
-      const id = setTimeout(() => notify(''), 5000);
+    if (undo) {
+      const id = setTimeout(() => remember(undefined), 5000);
       return () => clearTimeout(id);
     }
-  }, [msg]);
+  }, [undo]);
   async function run(p: Promise<unknown>, reverse?: () => Promise<unknown>) {
     try {
       await p;
       remember(() => reverse);
-      notify(l('saved'));
+      feedback(l('saved'));
     } catch {
-      notify(l('error'));
+      feedback(l('error'), true);
     }
   }
   function patch(t: Task, changes: Parameters<typeof api.updateTask>[1]) {
@@ -363,7 +363,7 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
             aria-pressed={!!t.top}
             onClick={() => {
               if (!t.top && active.filter((x) => scheduled(x, chosen) && x.top).length >= 3)
-                notify(l('limit'));
+                feedback(l('limit'), true);
               else patch(t, { top: !t.top });
             }}
           >
@@ -704,7 +704,6 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
                   context={context}
                   saved={() => {
                     remember(undefined);
-                    notify(l('saved'));
                   }}
                 />
               )}
@@ -875,7 +874,6 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
                 auto
                 saved={(again) => {
                   if (!again) open(undefined);
-                  notify(l('saved'));
                 }}
               />
               {task && (
@@ -943,7 +941,6 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
                     context={{ parent: task.id }}
                     saved={() => {
                       remember(undefined);
-                      notify(l('saved'));
                     }}
                   />
                 </>
@@ -952,9 +949,9 @@ function Page({ data, initial }: { data: Data; initial?: string }) {
           )}
         </Sheet>
       )}
-      {msg && (
+      {undo && (
         <div className="task-toast" role="status">
-          {msg} {undo && <Button onClick={() => run(undo())}>{l('undo')}</Button>}
+          <Button onClick={() => run(undo())}>{l('undo')}</Button>
         </div>
       )}
     </div>

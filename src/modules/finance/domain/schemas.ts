@@ -66,6 +66,7 @@ export const transactionSchema = z
     paymentPart:z.enum(['principal','interest','late','fee','advance','down','funding']).optional(),
     paymentBalance:z.number().int().optional(),
     /** Link to debt settlement */
+    splitId: idSchema.optional(),
     debtId: idSchema.optional(),
     /** Link to shopping item purchase */
     shoppingItemId: idSchema.optional(),

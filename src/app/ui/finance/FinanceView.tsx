@@ -1,3 +1,4 @@
+import { feedback } from '../Feedback';
 import { NavigationArrow } from '../icons';
 import {ask} from '../Confirm';
 import { Button, NativeSelect } from '../Controls';
@@ -9,7 +10,7 @@ import {useWords} from './reports/words';
 import { BudgetPreview } from './budgets/shared';
 import {IconWallet} from '../icons';
 import {categoryName} from './transactions/model';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { useLiveData } from '../hooks';
 import {currencyLabel} from '../format';
@@ -78,14 +79,7 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
   const [selected, setSelected] = useState(''),
     [archived, setArchived] = useState(false),
     [edit, setEdit] = useState<Edit>(),
-    [message, setMessage] = useState(''),
     [history, setHistory] = useState(false);
-  useEffect(() => {
-    if (message) {
-      const id = setTimeout(() => setMessage(''), 3200);
-      return () => clearTimeout(id);
-    }
-  }, [message]);
   if (failed || !data) return <Loading failed={!!failed} label={l(failed ? 'failed' : 'load')}/>;
   const { accounts, cards, transactions, categories, due, prefs } = data;
   function done() {
@@ -95,7 +89,7 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
       setHistory(false);
     }
     setEdit(undefined);
-    setMessage(l('saved'));
+    feedback(l('saved'));
   }
   async function run(op: () => Promise<unknown>, confirm = false) {
     if (confirm && !await ask(l('confirm'))) return;
@@ -103,7 +97,7 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
       await op();
       done();
     } catch {
-      setMessage(l('error'));
+      feedback(l('error'), true);
     }
   }
   const hidden = prefs.private,
@@ -444,11 +438,6 @@ export function FinanceView({ debts,onExpense,openTransaction,budgetsPage,report
           close={() => setEdit(undefined)}
           done={done}
         />
-      )}
-      {message && (
-        <div role="status" className="fin-toast">
-          {message}
-        </div>
       )}
     </div>
   );

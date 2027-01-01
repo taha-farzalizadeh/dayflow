@@ -1,3 +1,4 @@
+import { feedback, savedFeedback, failedFeedback } from '../Feedback';
 import { Button, Input, NativeSelect, Textarea } from '../Controls';
 import { Loading } from '../Primitives';
 import { useState, useRef, type FormEvent } from 'react';
@@ -50,7 +51,7 @@ export function Capture({
           saved(again);
         }}
       />
-      {!!version && <small role="status">✓</small>}
+
     </>
   );
 }
@@ -177,8 +178,10 @@ function Editor({
       };
       if (t) await planning.editSeries(t, patch, v('scope'));
       else await planning.createTask(patch);
+      feedback(l('saved'));
       saved((e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'again');
     } catch {
+      feedback(l('error'), true);
       setError(l('error'));
     } finally {
       guard.current = false;
@@ -487,7 +490,9 @@ export function ProjectForm({ data, p, close }: { data: Data; p?: Project; close
           };
           if (!fields.name || (fields.target && fields.target < fields.start)) throw Error();
           close((p ? await planning.updateProject(p.id, fields) : await planning.createProject(fields)).id);
+          savedFeedback();
         } catch {
+          failedFeedback();
           set(true);
         }
       }}

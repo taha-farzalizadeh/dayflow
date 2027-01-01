@@ -1,3 +1,4 @@
+import { feedback } from '../../Feedback';
 import {ask} from '../../Confirm';
 import { Button, Input, NativeSelect, Textarea } from '../../Controls';
 import { useState } from 'react';
@@ -35,8 +36,7 @@ export function Goals({source,
     { book, api } = data;
   const [editing, setEdit] = useState<Goal | null>(),
     [archived, setArchived] = useState(false),
-    [modal, setModal] = useState<{ goal: Goal; item?: Contribution }>(),
-    [msg, set] = useState('');
+    [modal, setModal] = useState<{ goal: Goal; item?: Contribution }>();
   const [c, choose] = useState<CurrencyCode>(currency),
     [account, link] = useState('');
   const list = book.goals.filter((g) => g.archived === archived).sort((a,b)=>Number(b.id===source)-Number(a.id===source)||a.priority-b.priority);
@@ -44,7 +44,6 @@ export function Goals({source,
     setEdit(g);
     choose(g?.currency ?? 'IRR');
     link(g?.accountId ?? '');
-    set('');
   }
   function close() {
     setEdit(undefined);
@@ -53,10 +52,10 @@ export function Goals({source,
   async function action(p: Promise<unknown>) {
     await p;
     close();
-    set(l('saved'));
+    feedback(l('saved'));
   }
   function run(p: Promise<unknown>) {
-    void action(p).catch((err) => set(errorText(err, l)));
+    void action(p).catch((err) => feedback(errorText(err, l), true));
   }
   const free = available(data, book.goals, c, account || undefined);
   const priorities = ['high', 'normal', 'low'] as const;
@@ -74,7 +73,7 @@ export function Goals({source,
           <Button onClick={transfer}>{l('realTransfer')} ›</Button>
         </div>
       )}
-      {msg && <p role="status">{msg}</p>}
+
       {!list.length && <p className="card">{l('noGoals')}</p>}
       <div className={compact ? 'bud-stack' : 'bud-cards'}>
         {list.map((g) => {

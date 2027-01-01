@@ -5,6 +5,7 @@ import { Button, Dialog, Input } from './Controls';
 type Request = {
   message: string;
   notice?: boolean;
+  review?: { rows: [string, string][]; confirm: string; back: string };
   initial?: string;
   resolve: (value: string | null) => void;
 };
@@ -15,10 +16,10 @@ export function askText(message: string, initial = '') {
     present({ message, initial, resolve });
   });
 }
-export function ask(message: string, notice = false) {
+export function ask(message: string, notice = false, review?: Request['review']) {
   return new Promise<boolean>((resolve) => {
     if (!present) return resolve(false);
-    present({ message, notice, resolve: (answer) => resolve(answer !== null) });
+    present({ message, notice, review, resolve: (answer) => resolve(answer !== null) });
   });
 }
 
@@ -47,7 +48,7 @@ export function ConfirmationHost() {
     };
   }, []);
   if (!request) return null;
-  const { message, initial, resolve } = request;
+  const { message, initial, resolve, review } = request;
   return (
     <Dialog key={message} className="decision" title={message} close={() => resolve(null)}>
       <form
@@ -57,6 +58,16 @@ export function ConfirmationHost() {
         }}
       >
         <h2>{message}</h2>
+        {review && (
+          <dl className="decision-review">
+            {review.rows.map(([label, value], i) => (
+              <div key={i}>
+                <dt>{label}</dt>
+                <dd><bdi>{value}</bdi></dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {initial !== undefined && (
           <Input name="answer" defaultValue={initial} aria-label={message} autoFocus autoComplete="off" />
         )}
@@ -68,11 +79,11 @@ export function ConfirmationHost() {
               className="btn btn-ghost"
               onClick={() => resolve(null)}
             >
-              {lang === 'fa' ? 'لغو' : 'Cancel'}
+              {review?.back ?? (lang === 'fa' ? 'لغو' : 'Cancel')}
             </Button>
           )}
           <Button type="submit" className="btn btn-primary">
-            {lang === 'fa' ? 'تأیید' : 'Confirm'}
+            {review?.confirm ?? (lang === 'fa' ? 'تأیید' : 'Confirm')}
           </Button>
         </footer>
       </form>

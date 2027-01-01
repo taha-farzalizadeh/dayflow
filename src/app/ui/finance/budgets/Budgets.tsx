@@ -1,3 +1,4 @@
+import { feedback } from '../../Feedback';
 import { NavigationArrow } from '../../icons';
 import {ask} from '../../Confirm';
 import { Button, Input, NativeSelect } from '../../Controls';
@@ -76,8 +77,7 @@ function Page({ data, back, transfer, transaction,target }: Props & { data: Snap
     [c, currency] = useState<CurrencyCode>(target?.c??'IRR'),
     [account, link] = useState(target?.account??'');
   const [tab, select] = useState<'budgets' | 'goals' | 'planning' | 'alerts'>(target?.goal?'goals':'budgets'),
-    [dialog, open] = useState<Dialog>(),
-    [msg, set] = useState('');
+    [dialog, open] = useState<Dialog>();
   const [cadence, frequency] = useState<'monthly' | 'weekly' | 'custom'>('monthly');
   const [period, setPeriod] = useState(target?.period??'monthly');
   const [lastDay, setLastDay] = useState(todayKey);
@@ -176,17 +176,11 @@ function Page({ data, back, transfer, transaction,target }: Props & { data: Snap
   async function save(promise: Promise<unknown>) {
     await promise;
     close();
-    set(l('saved'));
+    feedback(l('saved'));
   }
   function run(action: Promise<unknown>) {
-    void save(action).catch((e) => set(errorText(e, l)));
+    void save(action).catch((e) => feedback(errorText(e, l), true));
   }
-  useEffect(() => {
-    if (msg) {
-      const timer = setTimeout(() => set(''), 3200);
-      return () => clearTimeout(timer);
-    }
-  }, [msg]);
   const choices = (r: BudgetRow) =>
     categories.filter(
       (other) =>
@@ -740,11 +734,6 @@ function Page({ data, back, transfer, transaction,target }: Props & { data: Snap
             <Input type="number" required min="1" name="interval" defaultValue={options.interval} />
           </label>
         </Form>
-      )}
-      {msg && (
-        <div className="fin-toast" role="status">
-          {msg}
-        </div>
       )}
     </div>
   );

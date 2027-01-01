@@ -1,3 +1,4 @@
+import { feedback } from '../Feedback';
 import { Button, Input, NativeSelect } from '../Controls';
 import { IconBell, IconClock } from '../icons';
 import {Loading} from '../Primitives';
@@ -33,7 +34,11 @@ export function NotificationOptions() {
     <div className="planner reminder-settings">
       <small>{t('reminders.permission.' + permission)}</small>{' '}
       {permission === 'default' && (
-        <Button onClick={async () => set(await requestNotificationPermission())}>
+        <Button onClick={async () => {
+          const result = await requestNotificationPermission();
+          set(result);
+          if (result !== 'default') feedback(t('reminders.permission.' + result), result !== 'granted');
+        }}>
           {t('reminders.enable')}
         </Button>
       )}
@@ -142,9 +147,14 @@ export function ReminderPanel({
   type Row = (typeof rows)[number];
   const pending = rows.filter((x) => (x.group === 'due' || x.group === 'late') && !x.mark.read);
   const latest = pending.at(-1);
-  function run(p: Promise<unknown>) {
+  function run(p: Promise<unknown>, silent = false) {
     fail('');
-    p.catch(() => fail(w('error')));
+    p.then(() => {
+      if (!silent) feedback(w('saved'));
+    }, () => {
+      fail(w('error'));
+      if (!silent) feedback(w('error'), true);
+    });
   }
   function mark(x: Row, patch: Mark) {
     return rwTransaction(db, ['settings'], async () => {
@@ -155,6 +165,7 @@ export function ReminderPanel({
   }
   function snooze(x: Row, minutes: number) {
     if (!(minutes > 0)) {
+      feedback(l('Choose a future time', 'زمانی در آینده انتخاب کنید'), true);
       fail(l('Choose a future time', 'زمانی در آینده انتخاب کنید'));
       return;
     }
@@ -186,7 +197,7 @@ export function ReminderPanel({
       )
     )
       changes.sent = latest.when;
-    if (Object.keys(changes).length) run(mark(latest, changes));
+    if (Object.keys(changes).length) run(mark(latest, changes), true);
   }, [latest?.key, latest?.when, c.ready, open]);
   function card(x: Row) {
     const { r, when, group, key } = x;
@@ -194,7 +205,7 @@ export function ReminderPanel({
       <article key={key} className="notice" data-state={group} data-unread={!x.mark.read && group !== 'past'}>
         <Button
           onClick={() => {
-            run(mark(x, { read: true }));
+            run(mark(x, { read: true }), true);
             inspect(r);
           }}
         >
@@ -259,6 +270,7 @@ export function ReminderPanel({
                     (at(readDate(String(f.get('d')), pref.j), String(f.get('t'))) - Date.now()) / 60000,
                   );
                 } catch {
+                  feedback(w('error'), true);
                   fail(w('error'));
                 }
               }}
@@ -279,7 +291,12 @@ export function ReminderPanel({
   }
   const hasFilters = !!(filter || status || day);
   function clearFilters() {set('');pick('');go('');}
-  const filtered = rows.filter((x) => (history === (x.group === 'past')) && (!filter || x.r.kind === filter) && (!day || keyOf(x.when) === day));
+  const filtered = rows.filter((x) => {
+    if (filter && x.r.kind !== filter) return false;
+    if (day && keyOf(x.when) !== day) return false;
+    if (history) return x.group === 'past';
+    return status ? x.group === status : x.group === 'due' || x.group === 'late';
+  });
   return open ? (
     <Sheet close={() => { showHistory(false); clearFilters(); fail(''); onClose(); }} title={l('Reminder center', 'مرکز یادآوری')}>
       <div className="reminder-inbox">
@@ -301,7 +318,7 @@ export function ReminderPanel({
           ))}
         </NativeSelect></label>
         {!history && <label>{w('status')}<NativeSelect aria-label={w('status')} value={status} onChange={(e) => pick(e.target.value)}>
-          <option value="">{w('any')}</option>
+          <option value="">{l('Due now and overdue', 'اکنون و عقب‌افتاده')}</option>
           {Object.entries(groups).filter(([k])=>k!=='past').map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -326,16 +343,16 @@ export function ReminderPanel({
       </div>
       {loading && <Loading label={w('load')}/>}
       {(error || problem) && <p role="alert">{error || w('error')}</p>}
-      {!loading && !problem && !error && !filtered.some((x) => !status || status === x.group) && <div className="notice-empty">
+      {!loading && !problem && !error && !filtered.length && <div className="notice-empty">
         {history ? <IconClock size={28}/> : <IconBell size={28}/>}
         <strong>{hasFilters ? l('No matching reminders','یادآوری مطابق فیلترها پیدا نشد') : history ? l('No history yet','هنوز سابقه‌ای ندارید') : l('No active reminders','یادآوری فعالی ندارید')}</strong>
         {hasFilters ? <Button onClick={clearFilters}>{l('Clear filters','پاک کردن فیلترها')}</Button> :
-        <small>{history ? l('Completed and dismissed reminders appear here.','یادآوری‌های تکمیل‌شده و ردشده اینجا نمایش داده می‌شوند.') : l('Reminders you set in Dayflow will appear here.','یادآوری‌هایی که در برنامه تنظیم کنید اینجا نمایش داده می‌شوند.')}</small>}
+        <small>{history ? l('Completed and dismissed reminders appear here.','یادآوری‌های تکمیل‌شده و ردشده اینجا نمایش داده می‌شوند.') : l('Reminders appear at their scheduled time.','یادآوری‌ها در زمان تعیین‌شده نمایش داده می‌شوند.')}</small>}
       </div>}
       {Object.entries(groups).map(([k, v]) => {
         const list = filtered.filter((x) => x.group === k);
         if (k === 'late' || k === 'past') list.reverse();
-        return list.length && (!status || status === k) ? (
+        return list.length ? (
           <section key={k} className="notice-group">
             <h2>
               {v} <small>{num(list.length)}</small>

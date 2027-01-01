@@ -1,9 +1,10 @@
+import { feedback, failedFeedback } from '../../Feedback';
 import { NavigationArrow } from '../../icons';
 import { ask, askText } from '../../Confirm';
 import { Button, Input, NativeSelect } from '../../Controls';
 import { Loading } from '../../Primitives';
 import { FilterSheet } from '../../Picker';
-import { useState, useMemo, useEffect, type CSSProperties } from 'react';
+import { useState, useMemo, type CSSProperties } from 'react';
 import { currencyCodes } from '../../../../core/domain/types';
 import {
   addDaysKey,
@@ -80,7 +81,6 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
     [modal, show] = useState<Modal>(),
     [target, apply] = useState(initial ?? ''),
     [anchor, go] = useState(today),
-    [msg, notify] = useState(''),
     [limit, more] = useState(5);
   const records = useMemo(() => data.records.filter((r) => r.d.currency === c), [data, c]);
   const r = records.find((a) => a.d.id === id),
@@ -121,19 +121,17 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
       view('all');
     }
     show(undefined);
-    notify(w('saved'));
+    feedback(modal === 'pay'
+      ? r?.d.direction === 'owed_to_me'
+        ? l('Receipt recorded', 'دریافت وجه ثبت شد')
+        : l('Payment recorded', 'پرداخت ثبت شد')
+      : w('saved'));
   }
   function pay(a: RecordView, t?: string) {
     select(a.d.id);
     apply(t ?? a.lines.find((x) => x.owedMinor)?.installmentId ?? 'all');
     show('pay');
   }
-  useEffect(() => {
-    if (msg) {
-      const timer = setTimeout(() => notify(''), 2800);
-      return () => clearTimeout(timer);
-    }
-  }, [msg]);
   async function archive(a: RecordView) {
     const api = createDebtService(db);
     try {
@@ -156,7 +154,7 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
       reset('all');
       saved();
     } catch {
-      notify(w('error'));
+      feedback(w('error'), true);
     }
   }
   function line(a: RecordView, x: Line, detail = false) {
@@ -362,7 +360,7 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
           <div className="cluster">
             {r.d.type === 'loan' && <Button className="money-out" onClick={async()=>{
               if(!await ask(l('Delete this loan and its schedule? Recorded transactions will remain.', 'وام و تمام اقساط آن حذف شوند؟ تراکنش‌های ثبت‌شده در کارت باقی می‌مانند.')))return;
-              try{await u.api.removeLoan(r.d);reset('all');saved()}catch{notify(w('error'))}
+              try{await u.api.removeLoan(r.d);reset('all');saved()}catch{feedback(w('error'), true)}
             }}>{l('Delete loan','حذف وام')}</Button>}
             <Button onClick={() => show('edit')}>{l('Edit', 'ویرایش')}</Button>
             {r.d.status === 'active' && r.q.outstandingMinor > 0 ? (
@@ -717,11 +715,6 @@ function Page({ data, initial, back, transaction }: Props & { data: Data }) {
       ) : modal === 'pay' && r ? (
         <Payment u={u} r={r} initial={target} close={() => show(undefined)} saved={() => saved()} />
       ) : null}
-      {msg && (
-        <div className="task-toast" role="status">
-          ✓ {msg}
-        </div>
-      )}
     </div>
   );
 }
@@ -820,6 +813,7 @@ function History({
       fail('');
       done();
     } catch {
+      failedFeedback();
       fail(l('Reverse the newest payment first.', 'ابتدا جدیدترین پرداخت را برگردانید.'));
     }
   }

@@ -1,3 +1,4 @@
+import { feedback, savedFeedback, failedFeedback, reportSave, reloadAfterSuccess } from '../Feedback';
 import { uuidv7 } from '../../../core/domain/ids';
 import {ask,askText,ConfirmationHost} from '../Confirm';
 import { Button, Input, NativeSelect } from '../Controls';
@@ -118,12 +119,14 @@ export function Gate({ children }: { children: ReactNode }) {
         )
           return;
         await secure.bulkDelete(['lock', 'platform', 'recovery']);
-        location.reload();
+        reloadAfterSuccess();
         return;
       }
       manager.current!.setKey(key);
       set('open');
+      feedback(l('Unlocked', 'قفل باز شد'));
     } catch {
+      failedFeedback();
       E(true);
     } finally {
       P(false);
@@ -197,7 +200,7 @@ export function Gate({ children }: { children: ReactNode }) {
           lockOtherTabs();
           manager.current?.lock();
         },
-        sync: () => location.reload(),
+        sync: reloadAfterSuccess,
       }}
     >
       <ConfirmationHost/>{children}
@@ -274,8 +277,10 @@ function Security() {
       form.reset();
       activate(a.sessionKey);
       lockOtherTabs();
+      savedFeedback();
       C(recovery);
     } catch {
+      failedFeedback();
       E(true);
     } finally {
       P(false);
@@ -318,8 +323,7 @@ function Security() {
                 <NativeSelect
                   value={data?.[1]?.value ?? 300}
                   onChange={async (e) => {
-                    await secure.put({ key: 'timeout', value: +e.target.value });
-                    sync();
+                    await secure.put({ key: 'timeout', value: +e.target.value }).then(sync, failedFeedback);
                   }}
                 >
                   {[15, 60, 300, 900].map((x) => (
@@ -439,6 +443,7 @@ export function Controls() {
         setTimeout(() => URL.revokeObjectURL(url), 30000);
         await db.table('secure').put({ key: 'lastBackup', at: Date.now(), size: bytes.length });
         form.reset();
+        feedback(l('Backup created', 'نسخه پشتیبان ساخته شد'));
         M(
           l(
             'Encrypted file created. Check your downloads.',
@@ -460,6 +465,7 @@ export function Controls() {
       const options = { registry: schemaRegistry, passphrase, mode };
       if (!preview) {
         const result = await importBackup(db, source, { ...options, preview: true });
+        feedback(l('Backup verified', 'نسخه پشتیبان بررسی شد'));
         V({ file, count: Object.values(result.counts).reduce((a, b) => a + b, 0), at: header.exportedAt });
         return;
       }
@@ -477,8 +483,9 @@ export function Controls() {
         return;
       await importBackup(db, source, options);
       form.reset();
-      location.reload();
+      reloadAfterSuccess();
     } catch {
+      failedFeedback();
       V(undefined);
       M(
         l(
@@ -501,13 +508,12 @@ export function Controls() {
             value={pref.first}
             onChange={(e) => {
               const first = +e.target.value;
-              void save({ first });
-              void updatePrefs({ first });
-              void rwTransaction(db, ['settings'], async () => {
+              void reportSave(Promise.all([save({ first }, true), updatePrefs({ first }),
+                rwTransaction(db, ['settings'], async () => {
                 const settings = db.table('settings');
                 const row = await settings.get('planner.ui');
                 await settings.put({ key: 'planner.ui', value: { ...row?.value, first } });
-              });
+              })]));
             }}
           >
             {Array.from({ length: 7 }, (_, i) => (
@@ -521,7 +527,7 @@ export function Controls() {
           {l('Currency unit', 'واحد پول')}
           <NativeSelect
             value={Number(!!data?.options.toman)}
-            onChange={(e) => api.setPreference('toman', !!+e.target.value)}
+            onChange={(e) => reportSave(api.setPreference('toman', !!+e.target.value))}
           >
             <option value={0}>{l('Rial', 'ریال')}</option>
             <option value={1}>{l('Toman', 'تومان')}</option>
@@ -531,7 +537,7 @@ export function Controls() {
           {l('Default card', 'کارت پیش‌فرض')}
           <NativeSelect
             value={data?.options.account ?? ''}
-            onChange={(e) => api.setPreference('account', e.target.value)}
+            onChange={(e) => reportSave(api.setPreference('account', e.target.value))}
           >
             <option value="">{l('Automatic', 'خودکار')}</option>
             {data?.accounts.filter(a=>a.currency==='IRR').map((a) => (
@@ -645,8 +651,9 @@ export function Controls() {
                   for (const x of db.tables) await x.clear();
                 },
               );
-              location.reload();
+              reloadAfterSuccess();
             } catch {
+              failedFeedback();
               M(t('common.error'));
             }
           }}

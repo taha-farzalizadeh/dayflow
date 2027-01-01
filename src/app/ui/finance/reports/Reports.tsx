@@ -1,3 +1,4 @@
+import { feedback, failedFeedback } from '../../Feedback';
 import { NavigationArrow } from '../../icons';
 import { Button, Input, NativeSelect } from '../../Controls';
 import {FinanceChart} from '../Chart';
@@ -487,6 +488,14 @@ function Page({
   const chosen = sheets[sheet]!,
     unit = c === 'IRR' && toman ? l('toman') : currencyLabel(c,lang);
   function download() {
+    try {
+      exportCsv();
+      feedback(lang === 'fa' ? 'فایل گزارش آماده شد' : 'Report file created');
+    } catch {
+      failedFeedback();
+    }
+  }
+  function exportCsv() {
     const out = chosen.rows.map((r) =>
       r.map((v, i) =>
         typeof v === 'number' && chosen.amounts.includes(i) ? { decimal: decimal(v, c, toman) } : v,

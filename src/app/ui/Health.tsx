@@ -1,3 +1,4 @@
+import { savedFeedback, failedFeedback } from './Feedback';
 import { Button, Input, NativeSelect, Textarea } from './Controls';
 import {Loading,Progress} from './Primitives';
 import {FilterSheet} from './Picker';
@@ -113,10 +114,12 @@ export function Health() {
     B(false);
     try {
       await fn();
+      savedFeedback();
       D(undefined);
       E(undefined);
       N(Date.now());
     } catch {
+      failedFeedback();
       B(true);
     } finally {
       P(false);

@@ -1,7 +1,8 @@
+import { feedback } from '../../Feedback';
 import {ask} from '../../Confirm';
 import { Button, Dialog } from '../../Controls';
 import {Loading} from '../../Primitives';
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { locked, occurrences, deriveBalance, type Transaction } from '../../../../modules/finance';
 import { useApp } from '../../context';
 import { useLabels } from '../labels';
@@ -25,7 +26,6 @@ export function QuickEntry({ account, close }: { account?: string; close: () => 
     );
   return (
     <div className="tx">
-      {!!next.n && <p role="status">{l('saved')}</p>}
       <EntryForm
         key={next.n}
         data={data}
@@ -88,6 +88,7 @@ function Detail({
     (x) =>
       x.id !== t.id &&
       ((pair && (x.transferId === pair || x.feeFor === pair)) ||
+        (t.splitId && x.splitId === t.splitId) ||
         x.id === t.refundOfTransactionId ||
         x.refundOfTransactionId === t.id ||
         (t.installmentId && x.installmentId === t.installmentId)),
@@ -198,7 +199,6 @@ function Page({ data, initial, goFinance,transfer }: { transfer?:boolean;data: D
   const [tab, setTab] = useState<'posted' | 'plans' | 'manage'>('posted'),
     [id, select] = useState(initial?.startsWith('plan:')?undefined:initial),
     [draft, edit] = useState<Draft|undefined>(transfer?{transfer:true}:initial?.startsWith('plan:')?{plan:data.plans.find(p=>p.id===initial.slice(5))}:undefined),
-    [message, set] = useState(''),
     [nonce, reset] = useState(0);
   const current = data.rows.find((x) => x.id === id);
   function close() {
@@ -209,17 +209,11 @@ function Page({ data, initial, goFinance,transfer }: { transfer?:boolean;data: D
     try {
       await action();
       close();
-      set(l('saved'));
+      feedback(l('saved'));
     } catch (e) {
-      set(problem(e, l));
+      feedback(problem(e, l), true);
     }
   }
-  useEffect(() => {
-    if (message) {
-      const timeout = setTimeout(() => set(''), 3500);
-      return () => clearTimeout(timeout);
-    }
-  }, [message]);
   const has = data.accounts.some((a) => !a.archivedAt);
   return (
     <div className="finance tx">
@@ -303,14 +297,12 @@ function Page({ data, initial, goFinance,transfer }: { transfer?:boolean;data: D
             close={close}
             saved={(again, account) => {
               close();
-              set(l('saved'));
               if (again) {
                 edit({ account });
                 reset(nonce + 1);
               }
             }}
           />
-          {message && <p role="status">{message}</p>}
         </Modal>
       ) : current ? (
         <Modal panel title={l('details')} close={close}>
@@ -321,14 +313,8 @@ function Page({ data, initial, goFinance,transfer }: { transfer?:boolean;data: D
             select={select}
             reverse={() => run(() => data.api.reverse(current))}
           />
-          {message && <p role="status">{message}</p>}
         </Modal>
       ) : null}
-      {message && !draft && !current && (
-        <div role="status" className="fin-toast">
-          {message}
-        </div>
-      )}
     </div>
   );
 }

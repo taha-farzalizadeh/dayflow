@@ -1,3 +1,4 @@
+import { savedFeedback, failedFeedback } from '../Feedback';
 import { uuidv7 } from '../../../core/domain/ids';
 import {ask} from '../Confirm';
 import { Button, Input, NativeSelect, Textarea } from '../Controls';
@@ -89,9 +90,11 @@ export function Notes({ id, open }: { id: string; open: (x: string) => void }) {
       B(false);
       if (!(await flush.current())) return;
       await fn();
+      savedFeedback();
       open('');
       S([]);
     } catch {
+      failedFeedback();
       B(true);
     }
   }
@@ -379,11 +382,12 @@ function Editor({
       ),
     [db, more],
   );
+  const announced = useRef(false);
   function save() {
     clearTimeout(timer.current);
     return (queue.current = queue.current.then(async () => {
       if (!dirty.current) return true;
-      const snapshot = latest.current;
+      const snapshot = latest.current, previous = base.current;
       try {
         await rwTransaction(db, ['notes', 'settings'], async () => {
           const saved = await write(s, snapshot, base.current);
@@ -393,11 +397,15 @@ function Editor({
           base.current = row;
         });
         if (latest.current === snapshot) {
+          if (!announced.current || snapshot.pinned !== previous?.pinned || snapshot.favorite !== previous?.favorite || snapshot.folder !== previous?.folder) savedFeedback();
+          announced.current = true;
           dirty.current = false;
           Z(0);
         }
         return true;
       } catch {
+        announced.current = false;
+        failedFeedback();
         Z(2);
         return false;
       }
@@ -464,8 +472,10 @@ function Editor({
         } else if (x.archivedAt) await s.notes.unarchiveNote(x.id);
         else await s.notes.archiveNote(x.id);
       }
+      savedFeedback();
       await close();
     } catch {
+      failedFeedback();
       Z(2);
     }
   }

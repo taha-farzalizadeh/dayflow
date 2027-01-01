@@ -1,3 +1,4 @@
+import { feedback, savedFeedback, failedFeedback } from './Feedback';
 import { ask } from './Confirm';
 import { NavigationArrow } from './icons';
 import { Button, Input, NativeSelect } from './Controls';
@@ -65,7 +66,9 @@ export function Shopping({ back, transaction }: { back: () => void; transaction:
     setToggles(previous => ({ ...previous, [id]: checked }));
     try {
       await shop.checkItem(id, checked);
+      savedFeedback();
     } catch {
+      failedFeedback();
       setToggles(previous => {
         const next = { ...previous };
         delete next[id];
@@ -82,7 +85,10 @@ export function Shopping({ back, transaction }: { back: () => void; transaction:
     E(false);
     try {
       await fn();
+      if (item) feedback(l('Expense recorded', 'هزینه ثبت شد'));
+      else savedFeedback();
     } catch {
+      feedback(l('Could not save changes', 'تغییرات ثبت نشد'), true);
       E(true);
     } finally {
       B(false);

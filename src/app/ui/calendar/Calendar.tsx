@@ -1,3 +1,4 @@
+import { savedFeedback, failedFeedback } from '../Feedback';
 import { occasions } from './occasions';
 import { NavigationArrow } from '../icons';
 import {ask} from '../Confirm';
@@ -371,7 +372,7 @@ export function Calendar({
                         return;
                       createCalendarService(db)
                         .events.update(source.id, { start, end })
-                        .catch(() => ask(w('error'),true));
+                        .then(savedFeedback, failedFeedback);
                     }}
                     onClick={() => chooseDate(d, h)}
                   >

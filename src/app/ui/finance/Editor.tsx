@@ -1,3 +1,4 @@
+import { feedback } from '../Feedback';
 import { Button, Input, NativeSelect, Dialog, BottomSheet } from '../Controls';
 import { useState } from 'react';
 
@@ -48,17 +49,21 @@ export function Editor({
     choose(false);
   }
 
+  function invalid(message: string) {
+    feedback(message, true);
+    setError(message);
+  }
   async function save(data: FormData) {
     const get = (key: string) => String(data.get(key) ?? '').trim();
     const name = get('name'),
       bankName = get('bankName') || undefined,
       color = get('color');
     if (!name || [name, bankName ?? ''].some((s) => /\d{12}/.test(normalizeDigits(s).replace(/\D/g, ''))))
-      return setError(l('safe'));
+      return invalid(l('safe'));
     setBusy(true);
     try {
       const last4 = normalizeDigits(get('last4'));
-      if (last4 && !/^\d{4}$/.test(last4)) return setError(l('last'));
+      if (last4 && !/^\d{4}$/.test(last4)) return invalid(l('last'));
 
         const fields = {
           name, last4: last4 || undefined,
@@ -73,7 +78,7 @@ export function Editor({
           try {
             openingBalanceMinor = parseDisplayAmount(get('opening'), currency, toman);
           } catch {
-            return setError(l('invalid'));
+            return invalid(l('invalid'));
           }
           await service.createAccount({
             ...fields,
@@ -84,7 +89,7 @@ export function Editor({
         }
       done();
     } catch (e) {
-      setError(l('error'));
+      invalid(l('error'));
     } finally {
       setBusy(false);
     }

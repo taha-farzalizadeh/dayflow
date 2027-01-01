@@ -311,3 +311,36 @@ dialog.tx-modal::backdrop {
     font-size: 0.9rem;
   }
 }
+
+.expense-split {
+  display:grid;
+  gap:10px;
+  padding-block:4px;
+}
+.expense-split > button:first-child {justify-content:space-between}
+.expense-split small {color:var(--muted-foreground);overflow-wrap:anywhere}
+.expense-split .share-row {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.expense-split .share-row input {flex:1 1 85px;min-width:0}
+.expense-split .share-row small {flex-basis:100%}
+.tx .expense-split button[aria-pressed=true] {background:var(--primary);color:var(--on-primary)}
+
+.phrase-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.phrase-entry > button:first-child {
+  justify-self: center;
+  color: var(--primary);
+  gap: 6px;
+  font-size: 13px;
+}
+.phrase-entry > strong {font-size: 1.35rem; font-variant-numeric: tabular-nums}
+.phrase-entry > small {color: var(--muted-foreground)}
+.phrase-entry .tx-chips {justify-content:center}
+.tx .phrase-entry button[aria-pressed=true] {background:var(--primary);color:var(--on-primary)}
+/* Keep the draft mounted while choosing an interpretation. */
+.tx .express .phrase-entry[data-open=true] ~ :not(footer),
+.tx .express:has(.phrase-entry[data-open=true]) footer button[type=submit] {display:none}

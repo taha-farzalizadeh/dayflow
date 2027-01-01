@@ -1,3 +1,4 @@
+import { failedFeedback } from '../Feedback';
 import { Button, Input, Dialog } from '../Controls';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
@@ -41,6 +42,7 @@ export function GlobalSearchDialog({ open, onClose,onTask,onNote }: {onNote:(id:
         setNotes(foundNotes);
         setTasks(foundTasks);
       }).catch(() => {
+        failedFeedback();
         setNotes([]);
         setTasks([]);
       }).finally(() => setSearching(false));

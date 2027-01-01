@@ -1,3 +1,4 @@
+import { savedFeedback, failedFeedback } from '../Feedback';
 import {ask} from '../Confirm';
 import { Button, Input, NativeSelect, Textarea } from '../Controls';
 import {Loading} from '../Primitives';
@@ -66,9 +67,11 @@ function ReadyForm({ draft = {}, close, c }: FormProps & { c: Cal }) {
     wait(true);
     fail('');
     try {
-      await fn();
+      if (await fn() === false) return;
+      savedFeedback();
       close();
     } catch {
+      failedFeedback();
       fail(l('Check the dates, times and repeat settings.', 'تاریخ، ساعت و تنظیمات تکرار را بررسی کنید.'));
     } finally {
       wait(false);
@@ -151,7 +154,7 @@ function ReadyForm({ draft = {}, close, c }: FormProps & { c: Cal }) {
               l('Keep anyway?', 'با این حال ذخیره شود؟'),
           )
         ) {
-          throw Error();
+          return false;
         }
       }
       if (!e || !x || draft.copy) return api.createEvent(input);
@@ -502,8 +505,10 @@ export function Details({ draft, close, route }: { draft: Draft; close: () => vo
   async function act(p: Promise<unknown>) {
     try {
       await p;
+      savedFeedback();
       close();
     } catch {
+      failedFeedback();
       fail(true);
     }
   }

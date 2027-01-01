@@ -118,7 +118,7 @@ export function obligations(db: DayflowDB) {
     return db.table<Installment>('installments').where('debtId').equals(id).filter(isLive).toArray();
   }
   return {
-    create: (input: Contract) =>
+    create: (input: Contract, split?: Pick<Transaction, "splitId" | "occurredAt" | "note" | "attachments" | "tags">) =>
       atomic(async () => {
         const {
           parts,
@@ -183,6 +183,7 @@ export function obligations(db: DayflowDB) {
             debtId: id,
             payee: input.name,
             tags: [],
+            ...split,
             cardId,
           });
         }
