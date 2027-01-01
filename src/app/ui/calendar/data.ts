@@ -1,3 +1,4 @@
+import { digits } from '../format';
 import { liveQuery } from 'dexie';
 import { useMemo } from 'react';
 import { useApp } from '../context';
@@ -130,6 +131,7 @@ export function useCal() {
     pref,
     save,
     ...fmt,
+    yearLabel: (year: number) => digits(year, fctx),
     dateInput: (value:string) => j && fctx.numerals==='arabext' ? value.replace(/[0-9]/g, d=>'۰۱۲۳۴۵۶۷۸۹'[+d]!) : value,
     num: (n: number) => fmtPlainNumber(n, fctx),
     fa,

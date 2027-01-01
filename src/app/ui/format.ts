@@ -58,7 +58,7 @@ export function currencyLabel(code: CurrencyCode, lang: Lang) {
 }
 
 /** Render an integer with the active numeral system (grouping off). */
-function digits(n: number, ctx: FormatCtx): string {
+export function digits(n: number, ctx: FormatCtx): string {
   return new Intl.NumberFormat(localeFor(ctx.lang), {
     numberingSystem: ctx.numerals,
     useGrouping: false,

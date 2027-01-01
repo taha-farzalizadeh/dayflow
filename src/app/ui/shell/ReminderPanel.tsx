@@ -1,4 +1,5 @@
 import { Button, Input, NativeSelect } from '../Controls';
+import { IconBell, IconClock } from '../icons';
 import {Loading} from '../Primitives';
 import {FilterSheet} from '../Picker';
 import { rwTransaction } from '../../../core/db/transaction';
@@ -18,7 +19,7 @@ import { Sheet, Dates, keyOf } from '../planner/common';
 import { useBudgetItems } from '../planner/Alerts';
 import { at, useCal, useRange, kinds, type Item } from '../calendar/data';
 import { Options } from '../calendar/Calendar';
-import { readDate } from '../finance/transactions/model';
+import { displayDate, readDate } from '../finance/transactions/model';
 import type { Open } from '../calendar/Editor';
 export function countActionableReminders(results: readonly DueReminderResult[]) {
   return results.filter((r) => r.action === 'notify' || r.action === 'in_app').length;
@@ -67,6 +68,7 @@ export function ReminderPanel({
     [day, go] = useState(''),
     [error, fail] = useState(''),
     [limit, more] = useState(30);
+  const [history, showHistory] = useState(false);
   const [toast, banner] = useState(false),
     seen = useRef('');
   const budget = useBudgetItems(),
@@ -189,21 +191,22 @@ export function ReminderPanel({
   function card(x: Row) {
     const { r, when, group, key } = x;
     return (
-      <article key={key} className="notice">
+      <article key={key} className="notice" data-state={group} data-unread={!x.mark.read && group !== 'past'}>
         <Button
           onClick={() => {
             run(mark(x, { read: true }));
             inspect(r);
           }}
         >
+          <span className="notice-time">{time(when)}</span>
           <strong>{r.title || name(r.kind)}</strong>
           <small>
-            {name(r.kind)} · {date(when)} · {time(when)} {r.detail}
+            {name(r.kind)} · {date(when)} {r.detail}
           </small>
         </Button>
         {group !== 'past' && (
           <details>
-            <summary>{w('more')}</summary>
+            <summary aria-label={w('more')}>•••</summary>
             <div className="cluster">
               {!x.mark.read && (
                 <Button onClick={() => run(mark(x, { read: true }))}>{l('Mark read', 'خوانده شد')}</Button>
@@ -233,7 +236,7 @@ export function ReminderPanel({
                 ))}
             </div>
             <h3>{l('Snooze', 'تعویق')}</h3>
-            <div className="cluster">
+            <div className="cluster notice-presets">
               {[5, 10, 30, 60].map((n) => (
                 <Button key={n} onClick={() => snooze(x, n)}>
                   {num(n)} {w('min')}
@@ -243,6 +246,8 @@ export function ReminderPanel({
                 {w('tomorrow')}
               </Button>
             </div>
+            <details className="notice-custom">
+            <summary>{w('reschedule')}</summary>
             <form
               className="reschedule"
               onSubmit={(e) => {
@@ -266,67 +271,81 @@ export function ReminderPanel({
                 </label>
               </div>
               <Button>{w('reschedule')}</Button>
-            </form>
+            </form></details>
           </details>
         )}
       </article>
     );
   }
-  const filtered = rows.filter((x) => (!filter || x.r.kind === filter) && (!day || keyOf(x.when) === day));
+  const hasFilters = !!(filter || status || day);
+  function clearFilters() {set('');pick('');go('');}
+  const filtered = rows.filter((x) => (history === (x.group === 'past')) && (!filter || x.r.kind === filter) && (!day || keyOf(x.when) === day));
   return open ? (
-    <Sheet close={onClose} title={l('Reminder center', 'مرکز یادآوری')}>
-      <NotificationOptions />
-      <FilterSheet title={l('Filters','فیلترها')+([filter,status,day].some(Boolean)?' •':'')}>
+    <Sheet close={() => { showHistory(false); clearFilters(); fail(''); onClose(); }} title={l('Reminder center', 'مرکز یادآوری')}>
+      <div className="reminder-inbox">
+        <div className="notice-toolbar">
+          <nav>
+            <Button aria-pressed={!history} onClick={()=>{showHistory(false);pick('')}}>
+              {l('Active','فعال')}{pending.length > 0 && <b>{num(pending.length)}</b>}
+            </Button>
+            <Button aria-pressed={history} onClick={()=>{showHistory(true);pick('')}}>{groups.past}</Button>
+          </nav>
+          <FilterSheet title={l('Filters','فیلترها')+(hasFilters?' •':'')}>
 <div className="fields">
-        <NativeSelect aria-label={l('Source', 'منبع')} value={filter} onChange={(e) => set(e.target.value)}>
+        <label>{l('Source','منبع')}<NativeSelect aria-label={l('Source', 'منبع')} value={filter} onChange={(e) => set(e.target.value)}>
           <option value="">{w('any')}</option>
           {kinds.map((k) => (
             <option key={k} value={k}>
               {name(k)}
             </option>
           ))}
-        </NativeSelect>
-        <NativeSelect aria-label={w('status')} value={status} onChange={(e) => pick(e.target.value)}>
+        </NativeSelect></label>
+        {!history && <label>{w('status')}<NativeSelect aria-label={w('status')} value={status} onChange={(e) => pick(e.target.value)}>
           <option value="">{w('any')}</option>
-          {Object.entries(groups).map(([k, v]) => (
+          {Object.entries(groups).filter(([k])=>k!=='past').map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
           ))}
-        </NativeSelect>
+        </NativeSelect></label>}
       </div>
-      <Input
+      <label>{w('custom')}<Input key={day} defaultValue={displayDate(day,pref.j)}
         calendar={pref.j}
         aria-label={w('custom')}
-        onChange={(e) => {
+        onBlur={(e) => {
           try {
             go(readDate(e.target.value, pref.j));
           } catch {
-            go('');
+            e.currentTarget.value = displayDate(day,pref.j);
           }
         }}
-      />
-
-</FilterSheet>
-      <small>
-        {date(at(from))} – {date(at(to))}
-      </small>
+      /></label>
+      <small>{date(at(from))} – {date(at(to))}</small>
+      {hasFilters && <Button onClick={clearFilters}>{l('Clear filters','پاک کردن فیلترها')}</Button>}
+      </FilterSheet>
+      </div>
       {loading && <Loading label={w('load')}/>}
       {(error || problem) && <p role="alert">{error || w('error')}</p>}
-      {!loading && !filtered.some((x) => !status || status === x.group) && <p>{t('reminders.none')}</p>}
+      {!loading && !problem && !error && !filtered.some((x) => !status || status === x.group) && <div className="notice-empty">
+        {history ? <IconClock size={28}/> : <IconBell size={28}/>}
+        <strong>{hasFilters ? l('No matching reminders','یادآوری مطابق فیلترها پیدا نشد') : history ? l('No history yet','هنوز سابقه‌ای ندارید') : l('No active reminders','یادآوری فعالی ندارید')}</strong>
+        {hasFilters ? <Button onClick={clearFilters}>{l('Clear filters','پاک کردن فیلترها')}</Button> :
+        <small>{history ? l('Completed and dismissed reminders appear here.','یادآوری‌های تکمیل‌شده و ردشده اینجا نمایش داده می‌شوند.') : l('Reminders you set in Dayflow will appear here.','یادآوری‌هایی که در برنامه تنظیم کنید اینجا نمایش داده می‌شوند.')}</small>}
+      </div>}
       {Object.entries(groups).map(([k, v]) => {
         const list = filtered.filter((x) => x.group === k);
         if (k === 'late' || k === 'past') list.reverse();
         return list.length && (!status || status === k) ? (
-          <section key={k}>
+          <section key={k} className="notice-group">
             <h2>
-              {v} · {num(list.length)}
+              {v} <small>{num(list.length)}</small>
             </h2>
             {list.slice(0, limit).map(card)}
             {list.length > limit && <Button onClick={() => more(limit + 30)}>{w('show')}</Button>}
           </section>
         ) : null;
       })}
+      </div>
     </Sheet>
   ) : toast && latest ? (
     <div className="planner">

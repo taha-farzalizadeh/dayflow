@@ -388,3 +388,101 @@
   display: block;
   font-weight: 600;
 }
+
+.reminder-inbox { padding-block: 14px; }
+.notice-toolbar, .notice-toolbar nav, .notice-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notice-toolbar { justify-content: space-between; flex-wrap: wrap; }
+.notice-toolbar nav {
+  flex: 1;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+.notice-toolbar nav button { flex: 1; padding: 6px; color: var(--muted-foreground); }
+.notice-toolbar b { margin-inline-start: 6px; }
+.notice-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: clamp(40px,14dvh,144px) 16px;
+}
+.notice-empty svg { color: var(--primary); margin-block-end: 4px; }
+.notice-empty small { line-height: 1.8; max-width: 30ch; }
+.planner .notice-group h2 { margin: 24px 0 8px; font-size: .94rem; }
+.notice-group .notice {
+  position: relative;
+  padding-block: 6px;
+  margin: 0;
+}
+.notice-group .notice > button {
+  background: transparent;
+  border: none;
+  padding: 10px;
+  padding-inline-end: 12px;
+  margin: 0;
+  width: calc(100% - 48px);
+}
+.notice-group .notice strong { display: block; line-height: 1.6; }
+.notice-group .notice small { margin-block-start: 5px; line-height: 1.6; }
+.notice-time {
+  display: block;
+  color: var(--primary);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+  margin-block-end: 4px;
+}
+.notice[data-state="late"] .notice-time { color: var(--money-out); }
+.notice[data-unread="true"] .notice-time::before {
+  content: '';
+  display: inline-block;
+  background: currentColor;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 7px;
+  border-radius: 50%;
+}
+.notice-group .notice > details > summary {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  list-style: none;
+  letter-spacing: 2px;
+}
+.notice-group summary::-webkit-details-marker { display:none; }
+.notice-group .notice > details[open] {
+  padding: 10px;
+  margin-block: 6px;
+  background: var(--card);
+  border-radius: 16px;
+}
+.notice-group .notice > details[open] > summary { background: var(--primary-soft); color: var(--primary); }
+.notice-group .cluster button { background: var(--muted); border-radius: 12px; }
+.notice-custom { margin-block-start: 10px; }
+.notice-group .reschedule { display: grid; gap: 12px; }
+.notice-group .reschedule > button { color: var(--primary); background: var(--primary-soft); }
+.notice-group .notice > details > summary {
+  padding: 0;
+  white-space: nowrap;
+  height: 42px;
+}
+.notice-group .notice-presets {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+}
+.notice-group .notice-presets button {
+  padding-inline: 2px;
+  font-size: .78rem;
+}
+@media(max-width: 369px) {
+  .notice-group .notice-presets { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .notice-group .notice-presets button:last-child { grid-column: 1/-1; }
+}

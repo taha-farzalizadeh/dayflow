@@ -31,7 +31,7 @@ export function DateField({jalali,...props}:ComponentProps<'input'> & {jalali:bo
  </span>
 }
 function Picker({j,selected,choose,close}:{j:boolean;selected:string;choose:(d:string)=>void;close:()=>void}){
- const {l,today,num,pref,fa}=useCal();
+ const {l,today,num,pref,fa,yearLabel}=useCal();
  const [typed,write]=useState(displayDate(selected,j));
  const [error,invalid]=useState(false);
  function apply(){
@@ -45,7 +45,7 @@ function Picker({j,selected,choose,close}:{j:boolean;selected:string;choose:(d:s
  const fmt=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(fa?'fa-IR':'en-US',{calendar:j?'persian':'gregory',timeZone:'UTC',...options});
  const weekday=fmt({weekday:fa?'narrow':'short'});
  const offset=(new Date(m.start).getUTCDay()-pref.first+7)%7;
- const title=fmt({month:'long'}).format(new Date(m.start))+' '+num(+m.key.split(':')[1]!.slice(0,4));
+ const title=fmt({month:'long'}).format(new Date(m.start))+' '+yearLabel(+m.key.split(':')[1]!.slice(0,4));
  return <Dialog className="planner date-picker" title={title} close={close}>
  <header>
  <Button type="button" aria-label={l('Previous month','ماه قبل')} disabled={m.start<='1900-01-01'} onClick={()=>move(addDays(m.start,-1))}><NavigationArrow/></Button>

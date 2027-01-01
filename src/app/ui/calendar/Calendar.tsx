@@ -482,7 +482,7 @@ export function Calendar({
         </Button>
         <strong>
           {view === 'year'
-            ? num(+m.key.split(':')[1]!.slice(0, 4))
+            ? c.yearLabel(+m.key.split(':')[1]!.slice(0, 4))
             : view === 'month'
               ? heading(at(day))
               : date(at(from)) + (from !== to ? ' – ' + date(at(to)) : '')}

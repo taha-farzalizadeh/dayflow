@@ -386,3 +386,31 @@ body .date-days button[aria-pressed=true] {background: var(--primary);color: var
   margin-block-start: 10px;
   border-top: 1px solid var(--border);
 }
+
+/* WebKit time pickers otherwise contribute their intrinsic width to form grids. */
+body label:has(input[type="time"]), body .tx-pair > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+body input[type="time"][data-slot="input"] {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  height: var(--control, 44px);
+  overflow: hidden;
+}
+input[type="time"]::-webkit-datetime-edit {
+  min-width: 0;
+  padding: 0;
+}
+input[type="time"]::-webkit-date-and-time-value {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+body .tx-pair:has(input[type="time"]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr));
+}
